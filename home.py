@@ -10,6 +10,7 @@ import streamlit as st
 import alerts
 import cross_market as cm
 import event_study as es
+import home_sections as hs
 import live_prices
 import sites
 import ui
@@ -29,19 +30,19 @@ def _closes(market: str) -> pd.Series:
 
 # (distinct names: every page runs under the same name, so Streamlit's cache
 # can't tell two functions with identical code on different pages apart)
-@st.cache_resource(ttl=6 * 60 * 60, show_spinner="Loading every market's history...")
-def home_cross_data() -> dict:
+@st.cache_data(ttl=10 * 60, show_spinner=False)
+def home_snapshot(ten_minutes: str) -> dict:
+    """The saved snapshot (refreshed every 3 hours by the news workflow); if
+    it's missing or stale, worked out here instead (slower)."""
+    snap = cm.load_snapshot()
+    if snap is not None:
+        return snap
     try:
         brent = es.load_prices("BRENT")
         stale = brent.empty or (pd.Timestamp.now() - brent.index[-1]).days > 4
     except Exception:
         stale = True
-    return cm.build(download=stale)
-
-
-@st.cache_data(ttl=30 * 60, show_spinner=False)
-def home_cross_prices(hour: str) -> dict:
-    return cm.extended(home_cross_data())
+    return cm.snapshot(cm.build(download=stale))
 
 
 now = pd.Timestamp.now(tz="America/New_York")
@@ -98,8 +99,8 @@ for col, site in zip(cols, sites.SITES):
 
 with cols[-1].container(border=True, key="market_soon"):
     st.markdown("<div class='market-name' style='color:#898781'>More markets</div>"
-                "<div class='market-blurb'>Wheat and copper are next on the list: each with its own "
-                "news topics, scheduled reports and history of how prices reacted.</div>"
+                "<div class='market-blurb'>Copper is next on the list, with its own news topics, "
+                "scheduled reports and history of how prices reacted.</div>"
                 "<span class='market-chip'>Coming soon</span>", unsafe_allow_html=True)
 
 st.write("")
@@ -107,26 +108,32 @@ st.write("")
 head, button = st.columns([3, 1], vertical_alignment="bottom")
 head.subheader("Across markets", anchor=False)
 button.link_button("Weekly recap alerts", alerts.WEEKLY_SUBSCRIBE_URL, width="stretch",
-                   help="A free push notification (ntfy app or browser) every Saturday: how oil, gas, gold and "
-                        "the dollar moved that week, the biggest stories and how each market reacted.")
-tab_week, tab_shared, tab_together = st.tabs(["The week across markets", "Stories that moved several markets",
-                                              "Moving together?"])
+                   help="A free push notification (ntfy app or browser) every Saturday: how oil, gas, gold, wheat "
+                        "and the dollar moved that week, the biggest stories and how each market reacted.")
+tab_cal, tab_week, tab_shared, tab_together = st.tabs(["Coming up", "The week across markets",
+                                                       "Stories that moved several markets", "Moving together?"])
 try:
-    cross = home_cross_data()
-    cross_prices = home_cross_prices(pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H"))
+    with st.spinner("Loading every market's history..."):
+        snap = home_snapshot(pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H:") + str(pd.Timestamp.now().minute // 10))
 except Exception as error:
-    cross = None
+    snap = None
     st.error(f"This section hit a problem: {error}")
-if cross is not None:
-    for tab, section in [(tab_week, lambda: cm.week_section(cross, cross_prices,
-                                                            {m: _closes(m) for m in cm.MARKETS})),
-                         (tab_shared, lambda: cm.shared_section(cross, cross_prices)),
-                         (tab_together, lambda: cm.together_section(cross_prices))]:
+if snap is not None:
+    for tab, section in [(tab_cal, lambda: hs.calendar_section(snap)),
+                         (tab_week, lambda: hs.week_section(snap, {m: _closes(m) for m in cm.MARKETS})),
+                         (tab_shared, lambda: hs.shared_section(snap)),
+                         (tab_together, lambda: hs.together_section(snap))]:
         with tab:
             try:
                 section()
             except Exception as error:
                 st.error(f"This section hit a problem: {error}")
+
+st.write("")
+with st.container(border=True, key="history_check_link"):
+    st.markdown("**Does history help?** Every page here shows what markets did after similar events in the past. "
+                "We checked whether that pointed the right way, on every event since 2015.")
+    st.page_link("history_check_page.py", label="See the track record", icon=":material/fact_check:")
 
 st.write("")
 st.markdown(

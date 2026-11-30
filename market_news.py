@@ -48,6 +48,10 @@ SYMBOLS = ["USO", "BNO", "UCO", "SCO", "XLE", "XOP", "OIH", "XOM", "CVX", "COP",
 COLUMNS = ["time", "headline", "summary", "source", "url", "topics"]
 GOLD_DIR = Path(__file__).parent / "news_data" / "gold_news"
 GOLD_SYMBOLS = ["GLD", "IAU", "GDX", "GDXJ", "NEM", "GOLD", "AEM", "KGC", "AU", "FNV", "WPM"]
+WHEAT_DIR = Path(__file__).parent / "news_data" / "wheat_news"
+# Grain funds and the big grain traders, fertilizer and farm-equipment makers
+WHEAT_SYMBOLS = ["WEAT", "DBA", "CORN", "SOYB", "ADM", "BG", "MOS", "NTR", "CF", "DE"]
+WHEAT_WORDS = re.compile(r"\bwheat\b|\bgrains?\b|black sea|wasde|\busda\b", re.I)
 # A gold archive story must actually be about gold (miners' news is often not)
 GOLD_WORDS = re.compile(r"\bgold\b|bullion|precious metal|\bounce", re.I)
 
@@ -182,6 +186,19 @@ def update_gold() -> None:
 
 def load_gold_archive() -> pd.DataFrame:
     return load_archive(GOLD_DIR)
+
+
+def about_wheat(table: pd.DataFrame) -> pd.DataFrame:
+    text = table["headline"].fillna("") + " " + table["summary"].fillna("")
+    return table[text.str.contains(WHEAT_WORDS) & ~table["headline"].map(is_analyst_note)]
+
+
+def update_wheat() -> None:
+    update(WHEAT_DIR, WHEAT_SYMBOLS, keep=about_wheat)
+
+
+def load_wheat_archive() -> pd.DataFrame:
+    return load_archive(WHEAT_DIR)
 
 
 def load_archive(folder: Path = ARCHIVE_DIR) -> pd.DataFrame:
@@ -351,6 +368,8 @@ def main() -> None:
         update()
     elif command == "update-gold":
         update_gold()
+    elif command == "update-wheat":
+        update_wheat()
     elif command == "latest":
         for _, h in latest().head(30).iterrows():
             print(f"{h['time']:%m-%d %H:%M} {', '.join(h['topics']) or '-':20} {h['headline'][:90]}")

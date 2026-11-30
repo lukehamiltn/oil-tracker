@@ -27,12 +27,14 @@ MARKETS = {
     "XLE": ("Energy stocks (XLE fund)", "Energy stocks", "#6250d6"),
     "DOLLAR": ("U.S. dollar index", "Dollar", "#898781"),
     "GOLD": ("Gold", "Gold", "#b8860b"),
+    "WHEAT": ("Wheat", "Wheat", "#a86b1c"),
 }
 NOTES = {
     "XLE": "Energy stocks: data from 2016.",
     "DOLLAR": "Dollar: data from 2006.",
     "NATGAS": "Natural gas: data from 1997.",
     "GOLD": "Gold: data from late 2004.",
+    "WHEAT": "Wheat: data from 2000.",
 }
 
 

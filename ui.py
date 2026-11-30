@@ -12,6 +12,7 @@ import streamlit as st
 
 import event_study as es
 import markets as mk
+import news
 
 HORIZON_NAMES = {1: "1 day", 5: "1 week (5 trading days)", 20: "1 month (20 trading days)"}
 PCT = "%+.1f%%"
@@ -232,6 +233,18 @@ def tip(text: str, label: str = "How to read this") -> None:
     st.markdown(f'<div class="note"><span class="note-wrap" tabindex="0">ⓘ {label}'
                 f'<span class="note-tip">{_md(text)}</span></span></div>',
                 unsafe_allow_html=True)
+
+
+def alerts_menu(container, all_url: str, topics: dict, word: str) -> None:
+    """The "Spike alerts" button at the top of each market's site: subscribe
+    to every topic, or to one topic's own channel. topics: {key: label}."""
+    with container.popover("Spike alerts", width="stretch"):
+        st.markdown(f"Free push notifications (the ntfy app or your browser, no account) when a {word} news "
+                    "topic starts spiking, with what happened after past spikes.")
+        st.link_button(f"Every {word} topic", all_url, width="stretch", type="primary")
+        st.caption("Or just one topic:")
+        for key, label in topics.items():
+            st.link_button(label, news.alert_url(key), width="stretch")
 
 
 def eyebrow(text: str) -> None:

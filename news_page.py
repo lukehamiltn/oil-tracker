@@ -734,6 +734,8 @@ def topic_dialog(topic: str, row, data: dict) -> None:
                   "report day: the report brings a burst of headlines about OPEC output and "
                   "demand forecasts, but no policy decision."
                   if row.get("report_day") else ""))
+    st.link_button("Get alerts for this topic", news.alert_url(topic), icon=":material/notifications:",
+                   help="A free push notification (ntfy app or browser) when this topic starts spiking.")
 
     st.markdown("**The stories behind the count**")
     if len(behind):

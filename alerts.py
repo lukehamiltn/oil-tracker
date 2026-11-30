@@ -12,7 +12,11 @@ news.COOLDOWN_DAYS.
 
 Natural gas has its own channel (GAS_CHANNEL): `--gas` checks the gas news
 topics instead and sends there. Gas topics are remembered as "gas:<topic>".
-Gold works the same way: `--gold`, GOLD_CHANNEL, "gold:<topic>".
+Gold works the same way: `--gold`, GOLD_CHANNEL, "gold:<topic>"; and wheat:
+`--wheat`, WHEAT_CHANNEL, "wheat:<topic>".
+
+Every spike alert also goes to that topic's own channel (news.alert_url),
+for visitors who only want one topic.
 
 `--all --weekly` sends the Saturday summary of every market side by side
 (cross_market.py) to its own channel, WEEKLY_CHANNEL (no spike alerts there).
@@ -45,22 +49,31 @@ GAS_SUBSCRIBE_URL = NTFY_URL + GAS_CHANNEL
 GOLD_CHANNEL = "goldtracker-q7rq-alerts"
 GOLD_SITE_URL = SITE_URL + "gold"
 GOLD_SUBSCRIBE_URL = NTFY_URL + GOLD_CHANNEL
+WHEAT_CHANNEL = "wheattracker-q7rq-alerts"
+WHEAT_SITE_URL = SITE_URL + "wheat"
+WHEAT_SUBSCRIBE_URL = NTFY_URL + WHEAT_CHANNEL
 WEEKLY_CHANNEL = "markettracker-q7rq-weekly"     # Saturdays only: every market's week
 WEEKLY_SUBSCRIBE_URL = NTFY_URL + WEEKLY_CHANNEL
 # For each market with its own channel: (channel, page, button label)
 CHANNELS = {"oil": (CHANNEL, SITE_URL, "Open Oil Tracker"),
             "gas": (GAS_CHANNEL, GAS_SITE_URL, "Open Natural Gas Tracker"),
             "gold": (GOLD_CHANNEL, GOLD_SITE_URL, "Open Gold Tracker"),
+            "wheat": (WHEAT_CHANNEL, WHEAT_SITE_URL, "Open Wheat Tracker"),
             "all": (WEEKLY_CHANNEL, SITE_URL, "Open Market Tracker")}
 STATE_PATH = Path(__file__).parent / "news_data" / "alerts_sent.json"
 
 
-def send(title: str, message: str, tags: list[str], gas: bool = False, market: str | None = None) -> None:
+def send(title: str, message: str, tags: list[str], gas: bool = False, market: str | None = None,
+         topic: str | None = None) -> None:
+    """Send to the market's channel and, for a topic's spike, to that topic's
+    own channel too (for people who only follow one topic)."""
     channel, site, label = CHANNELS[market or ("gas" if gas else "oil")]
-    response = requests.post(NTFY_URL, timeout=20, json={
-        "topic": channel, "title": title, "message": message, "tags": tags,
-        "click": site, "actions": [{"action": "view", "label": label, "url": site}]})
-    response.raise_for_status()
+    channels = [channel] + ([news.alert_url(topic).removeprefix(NTFY_URL)] if topic else [])
+    for name in channels:
+        response = requests.post(NTFY_URL, timeout=20, json={
+            "topic": name, "title": title, "message": message, "tags": tags,
+            "click": site, "actions": [{"action": "view", "label": label, "url": site}]})
+        response.raise_for_status()
 
 
 def load_state() -> dict:
@@ -143,7 +156,7 @@ def main(dry_run: bool = False) -> None:
         message = "\n\n".join(lines)
         print(f"\n--- {title}\n{message}")
         if not dry_run:
-            send(title, message, ["oil_drum", "chart_with_upwards_trend"])
+            send(title, message, ["oil_drum", "chart_with_upwards_trend"], topic=r.topic)
             state[r.topic] = f"{today:%Y-%m-%d}"
     if not dry_run:
         save_state(state)
@@ -200,8 +213,55 @@ def main_gas(dry_run: bool = False) -> None:
         message = "\n\n".join(lines)
         print(f"\n--- {title}\n{message}")
         if not dry_run:
-            send(title, message, ["fire", "chart_with_upwards_trend"], gas=True)
+            send(title, message, ["fire", "chart_with_upwards_trend"], gas=True, topic=r.topic)
             state[f"gas:{r.topic}"] = f"{today:%Y-%m-%d}"
+    if not dry_run:
+        save_state(state)
+
+
+def main_wheat(dry_run: bool = False) -> None:
+    """Alerts for wheat news spikes, sent to the wheat channel."""
+    import mediacloud_news
+    import news_feeds as nf
+    import wheat_review
+    timelines = mediacloud_news.load(mediacloud_news.WHEAT_PATH)
+    if timelines.empty:
+        print("No wheat coverage saved yet.")
+        return
+    heat = news.current_heat(timelines)
+    hot = heat[(heat["heat"] >= news.SPIKE_RATIO) & heat["enough"] & heat["big_enough"]]
+    print("Wheat coverage: " + ", ".join(f"{r.topic} {r.heat:.1f}x" for r in heat.itertuples()))
+    state = load_state()
+    today = pd.Timestamp.now(tz="UTC").normalize().tz_localize(None)
+    due = [r for r in hot.itertuples()
+           if f"wheat:{r.topic}" not in state
+           or (today - pd.Timestamp(state[f"wheat:{r.topic}"])).days >= news.COOLDOWN_DAYS]
+    if not due:
+        print("No new wheat spikes to alert on.")
+        return
+    data = wheat_review.build_data()
+    results = data["spike_react"][0]
+    for r in due:
+        title = f"{r.label}: wheat news coverage {r.heat:.1f}x normal"
+        lines = [f"{r.articles_3d:,} articles in the last 3 days."]
+        try:
+            pool = nf.fetch(terms=nf.WHEAT_TERMS)
+            hits = pool[pool["headline"].map(lambda h: r.topic in news.classify_in(news.WHEAT_TOPICS, h))]
+            if len(hits):
+                lines.append(f"Latest: {hits.sort_values('time')['headline'].iloc[-1]}")
+        except Exception as error:
+            print(f"News feeds unavailable: {error!r}")
+        week = results.loc[results["topic"] == r.topic, "day_5_pct"].dropna() if not results.empty else []
+        if len(week):
+            verdict = data["sig"].check("WHEAT", 5, week)
+            lines.append(f"After {len(week)} past spikes, wheat averaged {week.mean():+.1f}% over the next week "
+                         f"and rose {(week > 0).mean():.0%} of the time ({mk.VERDICTS[verdict][0].lower()}).")
+        lines.append("History, not a forecast.")
+        message = "\n\n".join(lines)
+        print(f"\n--- {title}\n{message}")
+        if not dry_run:
+            send(title, message, ["ear_of_rice", "chart_with_upwards_trend"], market="wheat", topic=r.topic)
+            state[f"wheat:{r.topic}"] = f"{today:%Y-%m-%d}"
     if not dry_run:
         save_state(state)
 
@@ -247,7 +307,7 @@ def main_gold(dry_run: bool = False) -> None:
         message = "\n\n".join(lines)
         print(f"\n--- {title}\n{message}")
         if not dry_run:
-            send(title, message, ["coin", "chart_with_upwards_trend"], market="gold")
+            send(title, message, ["coin", "chart_with_upwards_trend"], market="gold", topic=r.topic)
             state[f"gold:{r.topic}"] = f"{today:%Y-%m-%d}"
     if not dry_run:
         save_state(state)
@@ -261,6 +321,7 @@ if __name__ == "__main__":
                         help="send the Saturday 'week in review' summary")
     parser.add_argument("--gas", action="store_true", help="natural gas instead of oil")
     parser.add_argument("--gold", action="store_true", help="gold instead of oil")
+    parser.add_argument("--wheat", action="store_true", help="wheat instead of oil")
     parser.add_argument("--all", action="store_true", help="every market (with --weekly or --test)")
     args = parser.parse_args()
     if args.all and args.weekly:
@@ -275,6 +336,20 @@ if __name__ == "__main__":
              "Every Saturday you'll get a message here with how oil, gas, gold and the dollar moved "
              "that week and the stories behind it.", ["white_check_mark"], market="all")
         print(f"Test message sent to {WEEKLY_SUBSCRIBE_URL}")
+    elif args.wheat and args.weekly:
+        import wheat_review
+        title, message = wheat_review.weekly_message(wheat_review.build_data())
+        print(title)
+        print(message)
+        if not args.dry_run:
+            send(title, message, ["calendar"], market="wheat")
+    elif args.wheat and args.test:
+        send("Wheat Tracker alerts are working",
+             "You'll get a message here when a wheat news topic starts spiking, "
+             "with what happened after past spikes.", ["white_check_mark"], market="wheat")
+        print(f"Test message sent to {WHEAT_SUBSCRIBE_URL}")
+    elif args.wheat:
+        main_wheat(dry_run=args.dry_run)
     elif args.gold and args.weekly:
         import gold_review
         title, message = gold_review.weekly_message(gold_review.build_data())

@@ -17,6 +17,7 @@ from pandas.tseries.holiday import USFederalHolidayCalendar
 
 PATH = Path(__file__).parent / "events" / "upcoming.csv"
 TZ = "America/New_York"
+OIL_KINDS = ["opec", "fed"]      # the hand-kept kinds the oil site's "Coming up" shows
 
 
 def eia_dates(start: pd.Timestamp, weeks: int = 4) -> list[pd.Timestamp]:
@@ -51,7 +52,8 @@ def upcoming(now: pd.Timestamp | None = None, n: int = 4) -> pd.DataFrame:
              "source": "https://www.eia.gov/petroleum/supply/weekly/schedule.php"}
             for d in eia_dates(today)]
     scheduled = load_scheduled()
-    rows += scheduled[scheduled["date"] >= today].to_dict("records")
+    # (the oil site's events only: the file also holds other markets' dates, e.g. the USDA's)
+    rows += scheduled[(scheduled["date"] >= today) & scheduled["kind"].isin(OIL_KINDS)].to_dict("records")
     t = pd.DataFrame(rows)
 
     def passed(row) -> bool:            # today's event whose time has gone by

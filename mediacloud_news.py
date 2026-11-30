@@ -34,6 +34,7 @@ import credentials
 PATH = Path(__file__).parent / "news_data" / "mc_timelines.csv"
 GAS_PATH = Path(__file__).parent / "news_data" / "mc_gas_timelines.csv"   # natural gas topics
 GOLD_PATH = Path(__file__).parent / "news_data" / "mc_gold_timelines.csv"  # gold topics
+WHEAT_PATH = Path(__file__).parent / "news_data" / "mc_wheat_timelines.csv"  # wheat topics
 HISTORY_START = dt.date(2015, 1, 1)
 # "Global English Language Sources" (about 1,600 sites) + "United States - National"
 COLLECTIONS = [9272347, 34412234]
@@ -160,7 +161,7 @@ SPIKE_COLUMNS = ["market", "topic", "spike_day", "rank", "headline", "url", "sou
 SPIKE_TOP = 8              # stories saved per spike
 # Each market's topics and coverage file ("oil" is the oil site's news.TOPICS)
 MARKET_TOPICS = {"oil": (PATH, news.TOPICS), "gas": (GAS_PATH, news.GAS_TOPICS),
-                 "gold": (GOLD_PATH, news.GOLD_TOPICS)}
+                 "gold": (GOLD_PATH, news.GOLD_TOPICS), "wheat": (WHEAT_PATH, news.WHEAT_TOPICS)}
 
 
 def _patiently(call, tries: int = 3):
@@ -322,6 +323,8 @@ if __name__ == "__main__":
         sys.exit(0 if update(GAS_PATH, news.GAS_TOPICS) else 1)
     if command == "update-gold":         # the gold topics
         sys.exit(0 if update(GOLD_PATH, news.GOLD_TOPICS) else 1)
+    if command == "update-wheat":        # the wheat topics
+        sys.exit(0 if update(WHEAT_PATH, news.WHEAT_TOPICS) else 1)
     if command == "stories":
         sys.exit(0 if update_stories() else 1)
     if command == "spike-stories":       # the biggest stories on each spike day

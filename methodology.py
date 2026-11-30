@@ -304,6 +304,72 @@ def show_gas() -> None:
             section()
 
 
+def wheat_overview() -> None:
+    st.markdown("""
+The Wheat Tracker takes what's in the wheat news today, finds the moments in the past that
+looked most like it, and shows what wheat did next.
+
+Everything is measured the same way as on the other sites: **start from the closing price on
+the last trading day before an event, then look at the move one day, one week (5 trading
+days) and one month (20 trading days) later.**
+
+**Wheat's price history** is the CBOT (Chicago) front-month wheat futures price, from Yahoo
+Finance, since 2000, in $ a bushel. There's no free government daily wheat price like the
+EIA's oil and gas prices. The front-month series jumps a little when it switches to the next
+contract (five times a year); wheat's biggest daily moves since 2000 are real news (the
+invasion of Ukraine in 2022), not these switches.
+""")
+
+
+def wheat_news() -> None:
+    st.markdown(_shared_news("wheat", "Our saved grain story archive is new, so the wheat site has no "
+                             "*Like this before* yet: it needs about a year of stories to match against. "
+                             "Our publishers' feeds are mostly energy outlets, so wheat headlines are thinner "
+                             "than oil or gas ones."))
+
+
+def wheat_reactions() -> None:
+    st.markdown("""
+**USDA WASDE reports.** Around the 10th of each month at noon ET the USDA publishes its World
+Agricultural Supply and Demand Estimates. Release dates since 1973 come from the USDA's report
+archive (ESMIS); future dates from the USDA's published schedule. There's no free record of
+what traders expected each report to say, so reports aren't sorted by surprise (as the gas
+storage reports are) but by time of year: May (the first look at the new crop year), summer
+(June to August, the U.S. harvest) and the other months.
+
+**Popular wheat rules, tested** (Research tab) turns six common beliefs about wheat (buy in an
+uptrend, from March to May, when the dollar weakens, when hedge funds are bearish, on Black Sea
+news, on drought news) into own-wheat-or-cash rules on **WEAT**, the biggest wheat fund (from
+late 2011), whose closes include its fees and the cost of rolling its futures. Rules only use
+information public at the time and were written down before any results were seen.
+
+**Not yet on the wheat site:** Market conditions and Storylines, which the other sites have.
+""")
+
+
+def wheat_sources() -> None:
+    st.markdown("""
+| Data | Source | Since |
+|---|---|---|
+| Wheat futures (CBOT, front month) | Yahoo Finance | 2000 |
+| Live wheat futures | Yahoo Finance (about 10 min delayed) | today |
+| WASDE report dates | USDA (ESMIS archive and published schedule) | 1973 |
+| WEAT wheat fund (Research tab) | Yahoo Finance | 2011 |
+| Hedge-fund positioning (managed money, CBOT wheat) | CFTC Commitments of Traders | 2006 |
+| Worldwide news coverage | Media Cloud | 2015 |
+| Headlines | Publishers' news feeds, and Benzinga via Alpaca | 2026 |
+""")
+
+
+@st.dialog("Methodology", width="large")
+def show_wheat() -> None:
+    sections = st.tabs(["Overview", "News", "Measuring reactions", "Is it real?", "Limits", "Data sources"])
+    for tab, section in zip(sections, [wheat_overview, wheat_news, wheat_reactions, is_it_real, limits,
+                                       wheat_sources]):
+        with tab:
+            section()
+
+
 def gold_overview() -> None:
     st.markdown("""
 The Gold Tracker takes what's in the gold news today, finds the moments in the past that

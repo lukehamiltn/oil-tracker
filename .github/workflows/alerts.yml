@@ -41,16 +41,19 @@ jobs:
             python alerts.py --test
             python alerts.py --gas --test
             python alerts.py --gold --test
+            python alerts.py --wheat --test
             python alerts.py --all --test
           elif [ "${{ github.event.schedule }}" = "0 14 * * 6" ]; then
             python alerts.py --weekly
             python alerts.py --gas --weekly || echo "Gas weekly summary failed"
             python alerts.py --gold --weekly || echo "Gold weekly summary failed"
+            python alerts.py --wheat --weekly || echo "Wheat weekly summary failed"
             python alerts.py --all --weekly || echo "All-markets weekly summary failed"
           else
             python alerts.py
             python alerts.py --gas || echo "Gas alerts failed"
             python alerts.py --gold || echo "Gold alerts failed"
+            python alerts.py --wheat || echo "Wheat alerts failed"
           fi
       - name: Save which alerts were sent
         run: |

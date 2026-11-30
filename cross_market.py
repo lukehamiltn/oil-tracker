@@ -1,14 +1,22 @@
 """
-Across markets (the homepage): oil, gas, gold and the dollar side by side.
+Across markets (the homepage): every market side by side. This module only
+works out the numbers; home_sections.py draws them.
 
   The week across markets  how each market moved, the biggest story in each
           market's news, and every Fed decision, OPEC+ decision and news spike
-          that week with how all four markets moved after it
+          that week with how all the markets moved after it
   Shared stories  recent events after which two or more markets made big
           moves, each against how that market USUALLY moved after the same
           kind of event (only events before it: no hindsight)
   Moving together?  how closely each pair of markets has moved together over
           the last 6 months, against their usual relationship since 2007
+  Coming up  the scheduled events of the next two weeks, and how much each
+          market usually moves on the day of events like them
+
+SPEED: all of this is worked out every 3 hours by the news workflow and saved
+to news_data/home_snapshot.json (`python cross_market.py snapshot`), so the
+homepage opens instantly. If the file is missing or more than a day old, the
+homepage works it out itself (slower).
 
 Also the combined Saturday summary that alerts.py --all --weekly sends.
 
@@ -23,38 +31,54 @@ the typical (median) move: gas spot prices have rare huge jumps that would
 swamp an average.
 """
 
-import html
+import json
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
 import pandas as pd
-import plotly.graph_objects as go
-import streamlit as st
 
 import event_study as es
 import fed_events as fed
+import gas_storage as gs
+import inventory_events as inv
 import live_prices
 import markets as mk
 import mediacloud_news
 import news
 import recap
-import ui
+import upcoming
 
 # key: (name on the page, short name in messages)
 MARKETS = {"BRENT": ("Oil (Brent)", "Oil"), "NATGAS": ("Gas (Henry Hub)", "Gas"),
-           "GOLD": ("Gold", "Gold"), "DOLLAR": ("U.S. dollar", "Dollar")}
-NEWS = {"oil": "Oil", "gas": "Gas", "gold": "Gold"}        # whose news a spike was in
-HOME_COLORS = {"oil": "#1f3a5f", "gas": "#0f766e", "gold": "#b8860b", "all": "#898781"}
+           "GOLD": ("Gold", "Gold"), "WHEAT": ("Wheat", "Wheat"), "DOLLAR": ("U.S. dollar", "Dollar")}
+NEWS = {"oil": "Oil", "gas": "Gas", "gold": "Gold", "wheat": "Wheat"}     # whose news a spike was in
 HORIZON = recap.HORIZON
 BIG_SHARE = 0.75          # a "big move" is bigger than this share of ordinary weeks
 SINCE = "2007-01-01"      # history for "usual" relationships (all four markets have data)
 WINDOW_WEEKS = 26         # "lately" for Moving together = the last 6 months
-PAIRS = [("BRENT", "NATGAS"), ("BRENT", "GOLD"), ("BRENT", "DOLLAR"),
-         ("NATGAS", "GOLD"), ("NATGAS", "DOLLAR"), ("GOLD", "DOLLAR")]
-UP, DOWN = "#1d8a5e", "#c43a39"
+RECENT_MONTHS = 6         # events kept in the snapshot
+PAIRS = [("BRENT", "NATGAS"), ("BRENT", "GOLD"), ("BRENT", "WHEAT"), ("BRENT", "DOLLAR"),
+         ("NATGAS", "GOLD"), ("NATGAS", "DOLLAR"), ("GOLD", "DOLLAR"), ("GOLD", "WHEAT"), ("WHEAT", "DOLLAR")]
+SNAPSHOT_PATH = Path(__file__).parent / "news_data" / "home_snapshot.json"
+SNAPSHOT_MAX_AGE = pd.Timedelta(hours=24)
+
+# Scheduled events for the calendar: kind -> (title, time ET, what it is)
+SCHEDULED = {
+    "inventory": ("EIA weekly petroleum report", "10:30",
+                  "U.S. crude oil stocks: a bigger draw or build than normal moves oil"),
+    "storage": ("EIA natural gas storage report", "10:30",
+                "U.S. gas in storage: a bigger withdrawal or injection than normal moves gas"),
+    "fed": ("Fed rate decision", "14:00", "The Federal Reserve sets U.S. interest rates"),
+    "opec": ("OPEC+ meeting", "", "The oil producers' group decides how much to pump"),
+    "wasde": ("USDA WASDE crop report", "12:00", "The USDA's monthly world crop supply and demand estimates"),
+}
+SHAKE_SINCE = "2010-01-01"    # event days used for "how much markets move on the day"
 
 
 # Data -------------------------------------------------------------------------
 def load_events() -> pd.DataFrame:
-    """Every Fed rate change, OPEC+ decision and news spike (oil, gas and gold
+    """Every Fed rate change, OPEC+ decision and news spike (every market's
     topics), one row each: date (reactions are measured from the close
     before it), day (when it happened), key (kind + category, for finding
     past events of the same kind), label, detail and whose news it was."""
@@ -89,15 +113,16 @@ def load_events() -> pd.DataFrame:
 def news_timelines() -> dict[str, pd.DataFrame]:
     return {"oil": news.load_worldwide(),
             "gas": mediacloud_news.load(mediacloud_news.GAS_PATH),
-            "gold": mediacloud_news.load(mediacloud_news.GOLD_PATH)}
+            "gold": mediacloud_news.load(mediacloud_news.GOLD_PATH),
+            "wheat": mediacloud_news.load(mediacloud_news.WHEAT_PATH)}
 
 
 def build(download: bool = False) -> dict:
     """Official prices, every event, and how each market reacted to each past
-    event. With `download`, refreshes prices and Fed decisions first."""
+    event. With `download`, refreshes prices and the event data first."""
     if download:
         import fetch_prices
-        for job in (fetch_prices.main, fed.download_fed):
+        for job in (fetch_prices.main, fed.download_fed, inv.download_inventories, gs.download_storage):
             try:
                 job()
             except Exception as error:
@@ -109,21 +134,23 @@ def build(download: bool = False) -> dict:
         "prices": prices,
         "events": events,
         "react": {m: es.compute_results(p, events)[0] for m, p in prices.items()},
-        "big": {m: (p[p.index >= SINCE].pct_change(HORIZON, fill_method=None).abs() * 100).quantile(BIG_SHARE)
+        "big": {m: float((p[p.index >= SINCE].pct_change(HORIZON, fill_method=None).abs() * 100).quantile(BIG_SHARE))
                 for m, p in prices.items()},
         "timelines": news_timelines(),
     }
 
 
 def extended(data: dict) -> dict[str, pd.Series]:
-    """The official prices carried up to today with futures closes."""
-    out = {}
-    for m, p in data["prices"].items():
+    """The official prices carried up to today with futures closes (fetched
+    side by side: one at a time takes several seconds)."""
+    def one(item):
+        m, p = item
         try:
-            out[m] = live_prices.extend(p, m)[0]
+            return m, live_prices.extend(p, m)[0]
         except Exception:
-            out[m] = p
-    return out
+            return m, p
+    with ThreadPoolExecutor(max_workers=len(data["prices"]) or 1) as pool:
+        return dict(pool.map(one, data["prices"].items()))
 
 
 def score(data: dict, prices: dict, events: pd.DataFrame) -> list[dict]:
@@ -140,9 +167,13 @@ def score(data: dict, prices: dict, events: pd.DataFrame) -> list[dict]:
             past = data["react"][m]
             if not past.empty:
                 past = past.loc[(past["key"] == e["key"]) & (past["date"] < e["date"]), f"day_{HORIZON}_pct"].dropna()
-            cells[m] = {"move": move, "days": days, "big": move is not None and abs(move) >= data["big"][m],
-                        "usual": past.median() if len(past) >= mk.MIN_EVENTS else None, "n": len(past)}
-        out.append({**e.to_dict(), "cells": cells, "moved": sum(c["big"] for c in cells.values())})
+            cells[m] = {"move": None if move is None else round(float(move), 2), "days": int(days),
+                        "big": bool(move is not None and abs(move) >= data["big"][m]),
+                        "usual": round(float(past.median()), 2) if len(past) >= mk.MIN_EVENTS else None,
+                        "n": int(len(past))}
+        out.append({"day": e["day"].strftime("%Y-%m-%d"), "key": e["key"], "label": e["label"],
+                    "detail": str(e["detail"]), "home": e["home"], "cells": cells,
+                    "moved": sum(c["big"] for c in cells.values())})
     return out
 
 
@@ -160,7 +191,7 @@ def weekly_returns(prices: dict) -> pd.DataFrame:
 
 def together(prices: dict) -> tuple[pd.DataFrame, dict]:
     """For each pair: correlation over the last WINDOW_WEEKS against its usual
-    range since 2007. Returns (table, {pair: rolling correlation series})."""
+    range since 2007. Returns (table, {pair name: rolling correlation series})."""
     r = weekly_returns(prices)
     rows, series = [], {}
     for a, b in PAIRS:
@@ -171,9 +202,11 @@ def together(prices: dict) -> tuple[pd.DataFrame, dict]:
             continue
         now, low, mid, high = rolling.iloc[-1], rolling.quantile(0.1), rolling.median(), rolling.quantile(0.9)
         status = "closer" if now > high else "apart" if now < low else "normal"
-        rows.append({"pair": (a, b), "name": pair_name(a, b), "now": now, "usual": mid, "low": low,
-                     "high": high, "status": status, "week": rolling.index[-1]})
-        series[(a, b)] = rolling
+        name = pair_name(a, b)
+        rows.append({"name": name, "now": round(float(now), 3), "usual": round(float(mid), 3),
+                     "low": round(float(low), 3), "high": round(float(high), 3), "status": status,
+                     "week": rolling.index[-1].strftime("%Y-%m-%d")})
+        series[name] = rolling.round(3)
     return pd.DataFrame(rows), series
 
 
@@ -194,155 +227,125 @@ def link_words(c: float) -> str:
     return "move opposite ways closely"
 
 
-# Page sections ------------------------------------------------------------------
-def _move_text(move: float | None, days: int) -> str:
-    if move is None:
-        return "—"
-    return f"{move:+.1f}%" + ("" if days >= HORIZON else f" <span style='color:{ui.MUTED};font-weight:400'>"
-                                                           f"({days} day{'s' if days != 1 else ''})</span>")
-
-
-def event_cards(rows: list[dict]) -> None:
-    """One block per event: what it was, then each market's move in the week
-    after (bold and coloured when it was a big move for that market)."""
-    parts = []
-    for e in rows:
-        home = e["home"]
-        whose = "Moves every market" if home == "all" else f"{NEWS[home]} news" if e["key"].startswith("news:") \
-            else "Oil market"
-        cells = []
-        for m, c in e["cells"].items():
-            color = (UP if c["move"] > 0 else DOWN) if c["big"] else "#52514e"
-            usual = (f"usually {c['usual']:+.1f}% after these ({c['n']} before)" if c["usual"] is not None
-                     else "too few past events to say")
-            cells.append(f"<div><div class='kpi-label'>{MARKETS[m][0]}</div>"
-                         f"<div style='font-size:1.1rem;font-weight:{700 if c['big'] else 500};color:{color}'>"
-                         f"{_move_text(c['move'], c['days'])}{' · big move' if c['big'] else ''}</div>"
-                         f"<div class='kpi-note' style='color:{ui.MUTED}'>{usual}</div></div>")
-        parts.append(
-            f"<div class='headline'><div class='meta'>{ui.day(e['day'], weekday=True)} · "
-            f"{ui.chip(whose, HOME_COLORS[home])}</div>"
-            f"<span class='flash-title'>{html.escape(e['label'])}</span>"
-            f"<div class='meta'>{html.escape(str(e['detail']))}</div>"
-            f"<div style='display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:0.6rem;"
-            f"margin-top:0.45rem'>{''.join(cells)}</div></div>")
-    st.markdown("".join(parts), unsafe_allow_html=True)
-
-
-BIG_TIP = ("Each market's move over the 5 trading days after the event, from the close before it (fewer days "
-           "if the week isn't over yet). **Bold** = a big move for that market: bigger than 3 in 4 ordinary "
-           "weeks since 2007, so gas, which swings far more than the dollar, is judged against its own normal. "
-           "'Usually' is the typical (median) move in that market after past events of the same kind, before "
-           "this one. Oil and gas are official spot prices carried up to today with futures.")
-
-
-def week_section(data: dict, prices: dict, closes: dict) -> None:
-    st.markdown("How oil, gas, gold and the dollar moved, the biggest story in each market's news, and every "
-                "Fed decision, OPEC+ decision and news spike that week, with how all four markets moved after it.")
-    weeks = recap.weeks(8)
-    today = pd.Timestamp.now(tz=live_prices.MARKET_TZ).tz_localize(None).normalize()
-    labels = {i: f"{m:%b} {m.day}–{f:%b} {f.day}" + (" (this week)" if i == 0 and today <= f else "")
-              for i, (m, f) in enumerate(weeks)}
-    pick = st.selectbox("Week", list(labels), format_func=labels.get, key="home_week")
-    monday, friday = weeks[pick]
-    unfinished = today <= friday
-
-    cards = []
-    for m, (name, _) in MARKETS.items():
-        move = recap.week_move(closes.get(m, pd.Series(dtype=float)), monday, friday)
-        if move is not None:
-            cards.append((name, f'<span style="color:{UP if move >= 0 else DOWN}">{move:+.1f}%</span>',
-                          "so far this week" if unfinished else "over the week", None))
-    if cards:
-        ui.kpi_row(cards, columns=len(cards))
-
-    stories = []
-    for home, timelines in data["timelines"].items():
-        topics = recap.topic_week(timelines, monday, friday) if not timelines.empty else pd.DataFrame()
+def top_stories(timelines: dict, monday: pd.Timestamp, friday: pd.Timestamp) -> list[dict]:
+    """The most covered topic in each market's news that week."""
+    out = []
+    for home, t in timelines.items():
+        topics = recap.topic_week(t, monday, friday) if not t.empty else pd.DataFrame()
         if not topics.empty:
             top = topics.iloc[0]
-            stories.append((f"Biggest {NEWS[home].lower()} story", top["label"],
-                            f"{top['ratio']:.1f}× its normal share of news · {top['articles']:,} "
-                            f"stor{'y' if top['articles'] == 1 else 'ies'}", None))
-    if stories:
-        ui.kpi_row(stories, columns=len(stories))
+            out.append({"home": home, "label": top["label"], "ratio": round(float(top["ratio"]), 2),
+                        "articles": int(top["articles"])})
+    return out
 
-    events = data["events"]
-    events = events[(events["day"] >= monday) & (events["day"] <= friday)]
-    st.markdown("**What happened that week, and how each market moved after it**")
-    if events.empty:
-        st.caption("No Fed or OPEC+ decision and no news spike that week. Storage and inventory reports are in "
-                   "each market's own Week in review.")
+
+# Coming up --------------------------------------------------------------------
+def past_dates(kind: str) -> pd.DatetimeIndex:
+    """Every past day an event of this kind happened."""
+    if kind == "inventory":
+        dates = inv.build_events(inv.load_inventories())["date"]
+    elif kind == "storage":
+        dates = gs.build_events(gs.load_storage())["date"]
+    elif kind == "fed":
+        dates = fed.build_events(fed.load_fed())["date"]
+    elif kind == "opec":
+        dates = es.load_events()["date"]
+    elif kind == "wasde":
+        import wasde
+        dates = wasde.load_dates()
     else:
-        event_cards(score(data, prices, events))
-        ui.tip(BIG_TIP)
-    st.caption("Each market's own site has more in its Week in review tab: the weekly storage and inventory "
-               "reports, and how often history pointed the right way.")
+        return pd.DatetimeIndex([])
+    dates = pd.DatetimeIndex(pd.to_datetime(dates))
+    return dates[dates >= SHAKE_SINCE]
 
 
-def shared_section(data: dict, prices: dict) -> None:
-    st.markdown("Some stories move more than one market: a Fed decision can lift gold and sink the dollar, and "
-                "trouble in Russia can hit both oil and gas. These are the recent events after which **two or "
-                "more markets made big moves**, each against how that market usually moved after the same kind "
-                "of event.")
-    show_all = st.toggle("Show every recent event, not just the ones that moved 2+ markets", key="home_shared_all")
-    today = pd.Timestamp.now(tz=live_prices.MARKET_TZ).tz_localize(None).normalize()
-    recent = data["events"][data["events"]["day"] >= today - pd.DateOffset(months=6)]
-    rows = score(data, prices, recent.iloc[::-1])
-    if not show_all:
-        rows = [r for r in rows if r["moved"] >= 2]
+def shake(prices: dict, kind: str) -> dict:
+    """{market: typical size of the move around event days, and the same for
+    any 2 days}: from the close before the event to the close the day AFTER,
+    ignoring direction. Two days, not one, because several official prices
+    are set before the day's announcements: Brent is assessed in London, the
+    dollar index at noon, and spot gas trades mostly in the morning, while
+    the EIA reports come out at 10:30am, the USDA's at noon and the Fed's at
+    2pm New York time. The next day's price always includes them."""
+    try:
+        dates = pd.DatetimeIndex(past_dates(kind))
+    except Exception as error:
+        print(f"Past {kind} dates unavailable: {error!r}")
+        return {}
+    out = {}
+    for m, p in prices.items():
+        p = p[p.index >= SHAKE_SINCE]
+        values = p.to_numpy(dtype=float)
+        base = p.index.searchsorted(dates) - 1               # the close before the event
+        base = base[(base >= 0) & (base + 2 < len(values))]
+        if len(base) < mk.MIN_EVENTS:
+            continue
+        moves = abs(values[base + 2] / values[base] - 1) * 100
+        normal = (p.pct_change(2, fill_method=None).abs() * 100).median()
+        out[m] = {"event": round(float(pd.Series(moves).median()), 2), "normal": round(float(normal), 2),
+                  "n": int(len(base)), "label": MARKETS[m][0]}
+    return out
+
+
+def calendar(prices: dict, today: pd.Timestamp, days: int = 14) -> list[dict]:
+    """Scheduled events from today: everything in the next `days` days, plus
+    the next one of each kind even if it's further off."""
+    rows = [{"date": d, "kind": "inventory"} for d in upcoming.eia_dates(today, weeks=4)]
+    rows += [{"date": d, "kind": "storage"} for d in gs.next_reports(today, n=4)]
+    scheduled = upcoming.load_scheduled()
+    for _, r in scheduled[scheduled["date"] >= today].iterrows():
+        if r["kind"] in SCHEDULED:
+            rows.append({"date": r["date"], "kind": r["kind"], "time": str(r["time_et"]), "note": str(r["note"])})
     if not rows:
-        st.info("No event in the last 6 months was followed by big moves in two or more markets.")
-        return
-    event_cards(rows[:15])
-    ui.tip(BIG_TIP + " A big move after an event isn't proof the event caused it: other news lands in the same "
-                     "week.")
+        return []
+    t = pd.DataFrame(rows).sort_values("date")
+    t = t[(t["date"] <= today + pd.Timedelta(days=days)) | ~t.duplicated("kind")]
+    shakes = {kind: shake(prices, kind) for kind in t["kind"].unique()}
+    out = []
+    for _, r in t.iterrows():
+        title, time, what = SCHEDULED[r["kind"]]
+        note = r.get("note") if isinstance(r.get("note"), str) and r.get("note") else what
+        out.append({"date": r["date"].strftime("%Y-%m-%d"), "kind": r["kind"], "title": title,
+                    "time": r.get("time") if isinstance(r.get("time"), str) and r.get("time") else time,
+                    "note": note, "shake": shakes[r["kind"]]})
+    return out
 
 
-@st.fragment
-def together_section(prices: dict) -> None:
+# The snapshot -----------------------------------------------------------------------
+def snapshot(data: dict | None = None) -> dict:
+    """Everything the homepage shows, worked out now."""
+    data = data or build()
+    prices = extended(data)
+    today = pd.Timestamp.now(tz=live_prices.MARKET_TZ).tz_localize(None).normalize()
+    recent = data["events"][data["events"]["day"] >= today - pd.DateOffset(months=RECENT_MONTHS)]
     table, series = together(prices)
-    if table.empty:
-        st.info("Not enough price history to compare the markets right now.")
-        return
-    st.markdown("Markets that usually move independently sometimes start moving as one, when a single force "
-                "(a crisis, the Fed, a war) is driving all of them. Each pair below compares the last 6 months "
-                "with its usual relationship since 2007.")
-    # (amber, not green/red: moving more or less in step is neither good nor bad)
-    status_words = {"closer": ("More in step than usual", "#b07a00"), "apart": ("Less in step than usual", "#b07a00"),
-                    "normal": ("Within its usual range", ui.MUTED)}
-    cards = []
-    for _, r in table.iterrows():
-        word, color = status_words[r["status"]]
-        cards.append((r["name"], f"{r['now']:+.2f}",
-                      f"{word}: lately they {link_words(r['now'])}; usually {r['usual']:+.2f} "
-                      f"(normal range {r['low']:+.2f} to {r['high']:+.2f})", color if r["status"] != "normal" else None))
-    ui.kpi_row(cards, columns=3)
+    return {
+        "generated": pd.Timestamp.now(tz="UTC").isoformat(),
+        "big": data["big"],
+        "events": score(data, prices, recent),
+        "stories": {monday.strftime("%Y-%m-%d"): top_stories(data["timelines"], monday, friday)
+                    for monday, friday in recap.weeks(8)},
+        "together": table.to_dict("records"),
+        "together_series": {name: {"x": s.index.strftime("%Y-%m-%d").tolist(), "y": s.tolist()}
+                            for name, s in series.items()},
+        "calendar": calendar(prices, today),
+    }
 
-    names = {r["name"]: r["pair"] for _, r in table.iterrows()}
-    unusual = table[table["status"] != "normal"]
-    default = (unusual.iloc[0] if len(unusual) else table.iloc[0])["name"]
-    pick = st.segmented_control("Pair", list(names), default=default, key="home_pair") or default
-    row = table[table["name"] == pick].iloc[0]
-    rolling = series[names[pick]]
-    fig = go.Figure()
-    fig.add_hrect(y0=row["low"], y1=row["high"], fillcolor="rgba(137, 135, 129, 0.12)", line_width=0,
-                  layer="below")
-    fig.add_hline(y=row["usual"], line_color=ui.MUTED, line_dash="dot",
-                  annotation_text=f"usual {row['usual']:+.2f}", annotation_position="top left",
-                  annotation_font=dict(size=11, color=ui.MUTED))
-    fig.add_hline(y=0, line_color="#c9c7bd", line_width=1)
-    fig.add_trace(go.Scatter(x=rolling.index, y=rolling.values, mode="lines", name=pick,
-                             line=dict(color="#1f3a5f", width=2),
-                             hovertemplate="6 months to %{x|%b %-d, %Y}: %{y:+.2f}<extra></extra>"))
-    ui.base_layout(fig, 320, hovermode="x unified", showlegend=False, yaxis_title="Correlation, last 6 months",
-                   yaxis_range=[-1, 1])
-    st.plotly_chart(fig, width="stretch", config=ui.CHART_CONFIG, key="home_together_chart")
-    ui.tip("The number is the correlation of the two markets' weekly moves over 6 months: +1 = they always move "
-           "the same way by the same amount, 0 = no link, −1 = always opposite. The shaded band is the middle 80% "
-           "of 6-month readings since 2007; outside it counts as unusual. Weekly moves, so a London close and a "
-           f"New York close line up; the most extreme 1% of weeks are capped. Up to the week of "
-           f"{ui.day(row['week'])}.")
+
+def save_snapshot(path: Path = SNAPSHOT_PATH) -> None:
+    snap = snapshot(build(download=True))
+    path.write_text(json.dumps(snap, separators=(",", ":")), encoding="utf-8")
+    print(f"Saved {path.name}: {len(snap['events'])} events, {len(snap['calendar'])} coming up")
+
+
+def load_snapshot(path: Path = SNAPSHOT_PATH) -> dict | None:
+    """The saved snapshot, or None if it's missing or more than a day old."""
+    try:
+        snap = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    age = pd.Timestamp.now(tz="UTC") - pd.Timestamp(snap["generated"])
+    return snap if age <= SNAPSHOT_MAX_AGE else None
 
 
 # The Saturday summary (alerts.py --all --weekly) -------------------------------------
@@ -360,11 +363,8 @@ def weekly_message(data: dict) -> tuple[str, str]:
     lines = []
     if moves:
         lines.append("Week: " + ", ".join(moves) + ".")
-    tops = []
-    for home, timelines in data["timelines"].items():
-        topics = recap.topic_week(timelines, monday, friday) if not timelines.empty else pd.DataFrame()
-        if not topics.empty:
-            tops.append(f"{NEWS[home]}: {topics.iloc[0]['label']} ({topics.iloc[0]['ratio']:.1f}x normal)")
+    tops = [f"{NEWS[s['home']]}: {s['label']} ({s['ratio']:.1f}x normal)"
+            for s in top_stories(data["timelines"], monday, friday)]
     if tops:
         lines.append("Biggest stories. " + "; ".join(tops) + ".")
     events = data["events"]
@@ -372,7 +372,7 @@ def weekly_message(data: dict) -> tuple[str, str]:
     for e in score(data, prices, events):
         after = ", ".join(f"{MARKETS[m][1]} {c['move']:+.1f}%" + ("!" if c["big"] else "")
                           for m, c in e["cells"].items() if c["move"] is not None)
-        lines.append(f"{e['day']:%a}: {e['label']}" + (f": {after} since" if after else "") + ".")
+        lines.append(f"{pd.Timestamp(e['day']):%a}: {e['label']}" + (f": {after} since" if after else "") + ".")
     if len(events):
         lines.append("(! = a big move for that market.)")
     try:
@@ -384,3 +384,10 @@ def weekly_message(data: dict) -> tuple[str, str]:
         print(f"Moving together unavailable: {error!r}")
     lines.append("History, not a forecast.")
     return title, "\n".join(lines)
+
+
+if __name__ == "__main__":
+    if len(sys.argv) > 1 and sys.argv[1] == "snapshot":
+        save_snapshot()
+    else:
+        print("Usage: python cross_market.py snapshot")

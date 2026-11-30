@@ -147,9 +147,8 @@ if actions.button("Methodology", width="stretch", key="gold_method"):
     methodology.show_gold()
 if actions.button("Terminology", width="stretch", key="gold_glossary", help="The words the gold market uses, in plain English."):
     glossary.show_gold()
-actions.link_button("Spike alerts", alerts.GOLD_SUBSCRIBE_URL, width="stretch",
-                    help="Free push notifications (ntfy app or browser) when a gold news topic starts "
-                         "spiking, with what happened after past spikes, plus a Saturday week in review.")
+ui.alerts_menu(actions, alerts.GOLD_SUBSCRIBE_URL, {k: v["label"] for k, v in news.GOLD_TOPICS.items()},
+               "gold")
 st.write("")
 
 q = gold_quote()

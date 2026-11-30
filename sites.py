@@ -41,4 +41,17 @@ SITES = [
         "features": ["Live gold price", "Gold vs real interest rates", "Fed decisions since 2004",
                      "News spikes", "Market conditions", "Spike alerts"],
     },
+    {
+        "key": "wheat",
+        "name": "Wheat",
+        "page": "wheat.py",
+        "live": "WHEAT",
+        "price_label": "Wheat",
+        "unit": "a bushel",
+        "color": "#a86b1c",
+        "blurb": "Black Sea exports, droughts, export bans and the USDA's monthly crop report: the news "
+                 "that moves wheat, and how the price reacted before.",
+        "features": ["Live wheat price", "USDA WASDE reports since 2000", "News spikes", "Rules tested",
+                     "Spike alerts"],
+    },
 ]

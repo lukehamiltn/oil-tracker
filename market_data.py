@@ -22,6 +22,7 @@ COT_URL = "https://publicreporting.cftc.gov/resource/72hh-3qpy.json"
 WTI_CODE = "067651"  # CFTC's code for NYMEX WTI crude oil futures
 GOLD_CODE = "088691"  # ... and for COMEX gold futures
 GAS_CODE = "023651"   # ... and for NYMEX Henry Hub natural gas futures
+WHEAT_CODE = "001602"  # ... and for CBOT (Chicago) wheat futures
 DOLLAR_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTWEXBGS"
 
 

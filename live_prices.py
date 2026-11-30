@@ -26,12 +26,14 @@ QUOTE_URL = "https://query1.finance.yahoo.com/v8/finance/chart/{symbol}"
 SYMBOLS = {"BRENT": "BZ=F", "WTI": "CL=F",      # front-month futures
            "GASOLINE": "RB=F", "HEATING_OIL": "HO=F", "NATGAS": "NG=F",
            "XLE": "XLE", "DOLLAR": "DX-Y.NYB",  # (dollar: the ICE U.S. dollar index)
-           "GOLD": "GC=F"}                         # COMEX gold, $ per ounce
+           "GOLD": "GC=F",                         # COMEX gold, $ per ounce
+           "WHEAT": "ZW=F"}                        # CBOT wheat, in cents a bushel (see SCALE)
+SCALE = {"WHEAT": 0.01}                            # Yahoo's units -> the site's ($ a bushel)
 MARKET_TZ = "America/New_York"
 
 SAVED_PATH = Path(__file__).parent / "news_data" / "futures_closes.csv"
 # Funds that hold the same futures, for estimates when Yahoo is down
-PROXIES = {"BRENT": "BNO", "WTI": "USO", "GASOLINE": "UGA", "NATGAS": "UNG", "GOLD": "GLD"}
+PROXIES = {"BRENT": "BNO", "WTI": "USO", "GASOLINE": "UGA", "NATGAS": "UNG", "GOLD": "GLD", "WHEAT": "WEAT"}
 ALPACA_DATA = "https://data.alpaca.markets/v2/stocks/{symbol}/{what}"
 
 # Several parts of the page ask for the same prices; keep each answer for a
@@ -62,8 +64,8 @@ def _remember(key, make):
 # because NG=F switched from the December to the January contract. So daily
 # changes and recent charts use the one contract it's tracking right now.
 CONTRACT_ROOTS = {"BRENT": "BZ", "WTI": "CL", "NATGAS": "NG", "GASOLINE": "RB", "HEATING_OIL": "HO",
-                  "GOLD": "GC"}
-EXCHANGES = {"GC": "CMX"}           # gold trades on COMEX; the rest on NYMEX
+                  "GOLD": "GC", "WHEAT": "ZW"}
+EXCHANGES = {"GC": "CMX", "ZW": "CBT"}   # gold trades on COMEX, wheat on CBOT; the rest on NYMEX
 _MONTH_CODES = "FGHJKMNQUVXZ"
 
 
@@ -106,9 +108,10 @@ def _yahoo_quote(market: str, timeout: float = 6) -> dict | None:
     try:
         result = _chart(front_contract(market, timeout), "5d", timeout)
         meta = result["meta"]
-        price = float(meta["regularMarketPrice"])
+        scale = SCALE.get(market, 1.0)
+        price = float(meta["regularMarketPrice"]) * scale
         # Previous close = the last daily close before today's bar
-        closes = [c for c in result["indicators"]["quote"][0]["close"] if c is not None]
+        closes = [c * scale for c in result["indicators"]["quote"][0]["close"] if c is not None]
         previous = closes[-2] if len(closes) >= 2 else meta.get("chartPreviousClose")
         time = pd.Timestamp(meta["regularMarketTime"], unit="s", tz="UTC").tz_convert(MARKET_TZ)
         return {"price": price, "change_pct": (price / previous - 1) * 100 if previous else None,
@@ -128,7 +131,7 @@ def _yahoo_closes(market: str, timeout: float = 8, span: str = "3mo") -> pd.Seri
         days = (pd.to_datetime(result["timestamp"], unit="s", utc=True)
                 .tz_convert(MARKET_TZ).tz_localize(None).normalize())
         closes = pd.Series(result["indicators"]["quote"][0]["close"], index=days, dtype=float)
-        closes = closes.dropna()
+        closes = closes.dropna() * SCALE.get(market, 1.0)
         return closes[~closes.index.duplicated(keep="last")]
     except Exception as error:
         print(f"Daily futures closes unavailable for {market}: {error!r}")

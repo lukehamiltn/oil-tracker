@@ -168,9 +168,7 @@ if actions.button("Methodology", width="stretch", key="method_top"):
 if actions.button("Terminology", width="stretch", key="glossary_top",
                   help="The words the oil market uses, in plain English."):
     glossary.show()
-actions.link_button("Spike alerts", alerts.SUBSCRIBE_URL, width="stretch",
-                    help="Free push notifications (ntfy app or browser) when an oil news topic "
-                         "starts spiking, with what happened after past spikes.")
+ui.alerts_menu(actions, alerts.SUBSCRIBE_URL, {k: v["label"] for k, v in news.TOPICS.items()}, "oil")
 
 if CODE_CHANGED:
     get_data.clear()

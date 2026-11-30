@@ -177,9 +177,56 @@ GOLD_TOPICS = {
 }
 
 
+TOPIC_ALERTS = "https://ntfy.sh/mkttracker-q7rq-"     # + topic: one alert channel per topic
+
+
+# Wheat topics (the wheat page); keys start with "wheat_".
+WHEAT_TOPICS = {
+    "wheat_blacksea": {
+        "label": "Black Sea & Ukraine grain",
+        "query": '(wheat OR grain) (Ukraine OR Russia OR "Black Sea" OR Odesa) (export OR exports OR corridor OR '
+                 'port OR ports OR shipments OR attack)',
+        "keywords": r"black sea|ukrain|russia|odesa|odessa|grain corridor|grain deal",
+        "color": "#2a78d6",
+    },
+    "wheat_weather": {
+        "label": "Drought & crop weather",
+        "query": 'wheat (drought OR "dry weather" OR heatwave OR "heat wave" OR frost OR freeze OR flooding OR '
+                 '"crop damage" OR "crop conditions")',
+        "keywords": r"drought|dry weather|heat ?wave|frost|freeze|flood|crop (damage|condition|stress)|rain",
+        "color": "#eb6834",
+    },
+    "wheat_bans": {
+        "label": "Export bans & curbs",
+        "query": 'wheat ("export ban" OR "export bans" OR "export curbs" OR "export restrictions" OR '
+                 '"export quota" OR "export tax" OR "bans exports")',
+        "keywords": r"export (ban|curb|restriction|quota|tax)|bans? (wheat )?exports",
+        "color": "#e34948",
+    },
+    "wheat_usda": {
+        "label": "USDA crop reports",
+        "query": '(USDA OR WASDE) wheat (report OR forecast OR estimate OR outlook OR stocks OR acreage)',
+        "keywords": r"\busda\b|wasde|crop report|acreage|ending stocks|crop progress",
+        "color": "#1baf7a",
+    },
+    "wheat_demand": {
+        "label": "Import demand (China, Egypt...)",
+        "query": 'wheat (China OR Chinese OR Egypt OR Egyptian OR Algeria OR "Saudi") (import OR imports OR '
+                 'purchase OR purchases OR tender OR buying)',
+        "keywords": r"china|chinese|egypt|algeri|saudi|tender|imports?\b|purchases?",
+        "color": "#6250d6",
+    },
+}
+
+
+def alert_url(topic: str) -> str:
+    """The ntfy channel that gets only this topic's spike alerts (alerts.py)."""
+    return TOPIC_ALERTS + topic.replace("_", "-")
+
+
 def topic_info(key: str) -> dict:
     """A topic's settings, oil, gas or gold."""
-    return TOPICS.get(key) or GAS_TOPICS.get(key) or GOLD_TOPICS.get(key) or {}
+    return TOPICS.get(key) or GAS_TOPICS.get(key) or GOLD_TOPICS.get(key) or WHEAT_TOPICS.get(key) or {}
 
 
 def classify_gold(title: str) -> list[str]:

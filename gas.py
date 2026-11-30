@@ -167,9 +167,8 @@ if actions.button("Methodology", width="stretch", key="gas_method"):
     methodology.show_gas()
 if actions.button("Terminology", width="stretch", key="gas_glossary", help="The words the gas market uses, in plain English."):
     glossary.show_gas()
-actions.link_button("Spike alerts", alerts.GAS_SUBSCRIBE_URL, width="stretch",
-                    help="Free push notifications (ntfy app or browser) when a natural gas news topic starts "
-                         "spiking, with what happened after past spikes, plus a Saturday week in review.")
+ui.alerts_menu(actions, alerts.GAS_SUBSCRIBE_URL, {k: v["label"] for k, v in news.GAS_TOPICS.items()},
+               "natural gas")
 st.write("")
 
 q = live_quote()

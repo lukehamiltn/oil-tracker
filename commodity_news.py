@@ -130,7 +130,21 @@ GOLD = Spec(
     # before" until it has grown.
     archive_recent=True, saved_terms=nf.GOLD_TERMS, like=False,
 )
-SPECS = {s.key: s for s in (GAS, GOLD)}
+WHEAT_SUBJECT = r"\b(wheat|grains?|wheat futures|wheat prices?)\b"
+WHEAT = Spec(
+    key="wheat", market="WHEAT", name="Wheat", word="wheat",
+    terms=nf.WHEAT_TERMS, subject=WHEAT_SUBJECT, topics=news.WHEAT_TOPICS,
+    examples=['"Black Sea" wheat', '"export ban" wheat', "drought wheat", "WASDE", '"grain corridor"',
+              "Egypt wheat tender", '"winter wheat"', "Odesa port", '"La Nina" wheat', "China wheat imports"],
+    color="#a86b1c", unit="a bushel", typical=False,
+    like_placeholder="e.g. Russia cuts wheat export quota", search_placeholder='"Black Sea" wheat',
+    search_hint='"grain corridor" OR "Odesa"', archive_name="grain-market news",
+    quiet_note="No wheat headline in the last two days explains the move yet. Wheat often moves with the "
+               "weather in growing regions and with corn and soybeans, without a wheat story behind it.",
+    # The grain story archive is new: no "Like this before" until it has grown.
+    archive_recent=True, saved_terms=nf.WHEAT_TERMS, like=False,
+)
+SPECS = {s.key: s for s in (GAS, GOLD, WHEAT)}
 MIN_PAST = 4                  # fewer close matches than this: no "Last time" line
 VIEWS = {"now": "Today", "like": "Like this before", "topics": "Topics", "search": "Search"}
 
@@ -668,6 +682,8 @@ def topic_dialog(spec: Spec, topic: str, row, heads: pd.DataFrame, archive: pd.D
                 unsafe_allow_html=True)
     st.caption(f"{row['heat']:.1f}× normal coverage over the last 3 days: {row['articles_3d']:,} articles "
                "in worldwide news.")
+    st.link_button("Get alerts for this topic", news.alert_url(topic), icon=":material/notifications:",
+                   help="A free push notification (ntfy app or browser) when this topic starts spiking.")
     stories = pd.concat([heads, pool(spec, archive)], ignore_index=True).drop_duplicates("headline")
     stories = stories[stories["time"] >= pd.Timestamp.now(tz="UTC") - pd.Timedelta(days=14)]
     words = re.sub(r"\((?!\?)", "(?:", spec.topics[topic]["keywords"])

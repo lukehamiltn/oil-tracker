@@ -1,5 +1,6 @@
 # Keeps the website's news data fresh, saved in the repository so the site
 # loads it instantly and never has to wait on the news feed:
+#   - every 3 hours: the homepage's cross-market snapshot (cross_market.py)
 #   - every 3 hours: refresh the market news archive (news_data/market_news/,
 #     from Alpaca), which powers the headlines and the search box
 #   - every run: update each topic's worldwide coverage history from Media
@@ -29,7 +30,7 @@ jobs:
       - uses: actions/setup-python@v6
         with:
           python-version: "3.12"
-      - run: pip install pandas==3.1.1 requests==2.34.2 mediacloud==5.2.0
+      - run: pip install pandas==3.1.1 requests==2.34.2 mediacloud==5.2.0 python-calamine==0.9.1
       - name: Update worldwide coverage (Media Cloud)
         # Only topics not yet up to date today are fetched; a topic that fails
         # is simply tried again on the next run, 3 hours later.
@@ -57,6 +58,12 @@ jobs:
         env:
           MEDIACLOUD_API_KEY: ${{ secrets.MEDIACLOUD_API_KEY }}
         run: python -u mediacloud_news.py update-gold
+      - name: Update wheat news coverage (Media Cloud)
+        continue-on-error: true
+        timeout-minutes: 8
+        env:
+          MEDIACLOUD_API_KEY: ${{ secrets.MEDIACLOUD_API_KEY }}
+        run: python -u mediacloud_news.py update-wheat
       - name: Save the biggest stories on each news spike day (Media Cloud)
         # Shown when a spike's dot is clicked on the site. Each spike takes
         # about 30 seconds, so only new spikes (plus any backlog, 8 minutes'
@@ -108,6 +115,19 @@ jobs:
           ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
           ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
         run: python -u market_news.py update-gold
+      - name: Refresh grain market news (for the wheat page)
+        continue-on-error: true
+        env:
+          ALPACA_API_KEY: ${{ secrets.ALPACA_API_KEY }}
+          ALPACA_SECRET_KEY: ${{ secrets.ALPACA_SECRET_KEY }}
+        run: python -u market_news.py update-wheat
+      - name: Work out the homepage's cross-market numbers and the track record
+        # Saved to news_data/home_snapshot.json and history_check.csv so the pages open instantly
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          python -u cross_market.py snapshot
+          python -u history_check.py save
       - name: Save the updated files
         if: always()
         run: |

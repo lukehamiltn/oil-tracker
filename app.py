@@ -8,6 +8,8 @@ Pages:
   /oil    oil.py    the oil site
   /gas    gas.py    the natural gas site
   /gold   gold.py   the gold site
+  /wheat  wheat.py  the wheat site
+  /track-record  history_check_page.py  "Does history help?": the site's idea, scored
 
 To add a market: build its page, add it to sites.py (for the homepage card)
 and add an st.Page line below.
@@ -32,7 +34,8 @@ SHARED = ["credentials", "event_study", "fetch_prices", "live_prices", "markets"
           "market_news", "mediacloud_news", "news_feeds", "daily_move", "signals", "ui", "spike_details", "glossary",
           "storylines", "weather", "gas_storage", "sites", "fed_events", "recap", "conditions", "news_page",
           "storylines_page", "commodity_news", "gas_review", "gold_review", "market_data", "strategies",
-          "backtest", "gold_lab", "methodology", "alerts"]
+          "backtest", "gold_lab", "gas_lab", "methodology", "alerts", "upcoming", "cross_market",
+          "home_sections", "history_check", "wasde", "wheat_review", "wheat_lab"]
 
 
 @st.cache_resource
@@ -56,5 +59,8 @@ pages = [
     st.Page("oil.py", title="Oil", icon=":material/water_drop:", url_path="oil"),
     st.Page("gas.py", title="Natural gas", icon=":material/local_fire_department:", url_path="gas"),
     st.Page("gold.py", title="Gold", icon=":material/diamond:", url_path="gold"),
+    st.Page("wheat.py", title="Wheat", icon=":material/grass:", url_path="wheat"),
+    st.Page("history_check_page.py", title="Does history help?", icon=":material/fact_check:",
+            url_path="track-record"),
 ]
 st.navigation(pages, position="hidden").run()

@@ -140,7 +140,7 @@ def check_data() -> list[str]:
     if calendar.exists():
         cal = pd.read_csv(calendar, parse_dates=["date"])
         ahead = cal[cal["date"] >= now.tz_localize(None).normalize()]
-        for kind, name in [("opec", "OPEC+ meeting"), ("fed", "Fed decision")]:
+        for kind, name in [("opec", "OPEC+ meeting"), ("fed", "Fed decision"), ("wasde", "USDA WASDE report")]:
             if not (ahead["kind"] == kind).any():
                 problems.append(f"Calendar: no upcoming {name} dates - add the next ones to "
                                 "events/upcoming.csv.")

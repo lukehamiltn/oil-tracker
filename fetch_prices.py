@@ -47,7 +47,12 @@ SERIES = {
 }
 GOLD_FUND = "GLD"
 GOLD_LAUNCH, GOLD_FEE = pd.Timestamp("2004-11-18"), 0.004   # 0.1 oz a share at launch
-YAHOO_FUNDS = {"UNG": "UNG"}     # natural gas fund (closes adjusted for its reverse splits)
+YAHOO_FUNDS = {"UNG": "UNG",    # natural gas fund (closes adjusted for its reverse splits)
+               "WEAT": "WEAT"}  # wheat fund (Research tab), from 2011
+# Wheat: CBOT front-month futures from Yahoo, in cents a bushel -> $ a bushel.
+# (The front-month series jumps a little when it rolls to the next contract,
+# 5 times a year; wheat's biggest daily moves are real news, not rolls.)
+WHEAT_FUTURES = "ZW=F"
 ALPACA_SERIES = {"XLE": "XLE"}   # Energy Select Sector fund (big U.S. oil & gas stocks)
 
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
@@ -106,13 +111,17 @@ def yahoo_closes(symbol: str) -> pd.Series:
     return closes[~closes.index.duplicated(keep="last")]
 
 
-def download_yahoo(name: str, symbol: str) -> pd.DataFrame:
+def download_yahoo(name: str, symbol: str, scale: float = 1.0, min_days: int = 3500) -> pd.DataFrame:
     print(f"Downloading {name} ({symbol}, Yahoo Finance)...")
-    closes = yahoo_closes(symbol)
-    if len(closes) < 4000:
+    closes = yahoo_closes(symbol) * scale
+    if len(closes) < min_days:
         raise ValueError(f"only {len(closes)} days returned")
     return pd.DataFrame({"series": name, "date": closes.index.strftime("%Y-%m-%d"),
                          "price": closes.round(4).values})
+
+
+def download_wheat(name: str, symbol: str = WHEAT_FUTURES) -> pd.DataFrame:
+    return download_yahoo(name, symbol, scale=0.01, min_days=6000)
 
 
 def download_gold(name: str, symbol: str = GOLD_FUND) -> pd.DataFrame:
@@ -158,6 +167,7 @@ def main() -> None:
     jobs += [(download_alpaca, name, symbol) for name, symbol in ALPACA_SERIES.items()]
     jobs.append((download_gold, "GOLD", GOLD_FUND))
     jobs += [(download_yahoo, name, symbol) for name, symbol in YAHOO_FUNDS.items()]
+    jobs.append((download_wheat, "WHEAT", WHEAT_FUTURES))
 
     def run(job):
         func, name, code = job

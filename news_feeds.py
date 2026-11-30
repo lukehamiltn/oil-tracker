@@ -85,6 +85,9 @@ OIL_TERMS = re.compile(
 
 # ...or, for the gold page, one of these
 GOLD_TERMS = re.compile(r"\bgold\b|bullion|precious metals?", re.IGNORECASE)
+# ...or, for the wheat page, one of these
+WHEAT_TERMS = re.compile(r"\bwheat\b|\bgrains? (?:prices?|exports?|markets?|deal|corridor|harvest|crops?)\b|wasde",
+                         re.IGNORECASE)
 
 ATOM = "{http://www.w3.org/2005/Atom}"
 RSS1 = "{http://purl.org/rss/1.0/}"
@@ -190,8 +193,9 @@ def _month_file(month: pd.Period) -> Path:
 
 def update() -> None:
     """Add any new articles to this month's (and last month's) archive file:
-    the ones about oil or gas, and the ones about gold (for the gold page)."""
-    fresh = fetch(terms=re.compile(f"{OIL_TERMS.pattern}|{GOLD_TERMS.pattern}", re.IGNORECASE))
+    the ones about oil or gas, and the ones about gold and wheat (for their pages)."""
+    fresh = fetch(terms=re.compile(f"{OIL_TERMS.pattern}|{GOLD_TERMS.pattern}|{WHEAT_TERMS.pattern}",
+                                   re.IGNORECASE))
     if fresh.empty:
         print("No articles fetched.")
         return
