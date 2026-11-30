@@ -1,5 +1,7 @@
 topic,distinct,capped,updated
-shipping,138,True,2026-11-30T16:43:15+00:00
-infrastructure,28,False,2026-11-30T16:45:11+00:00
-sanctions,5,False,2026-11-30T16:47:32+00:00
-opec,57,False,2026-11-30T16:48:46+00:00
+shipping,140,True,2026-11-30T19:49:13+00:00
+infrastructure,29,False,2026-11-30T19:51:20+00:00
+sanctions,5,False,2026-11-30T19:53:33+00:00
+opec,61,False,2026-11-30T19:54:33+00:00
+hurricane,0,False,2026-11-30T19:57:33+00:00
+spr,1,False,2026-11-30T20:00:28+00:00
