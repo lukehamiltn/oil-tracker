@@ -118,15 +118,7 @@ STRATEGIES = {
 
 def run_all(f: pd.DataFrame):
     """Backtest every rule (same costs and periods as the oil lab)."""
-    f = f[f.index >= bt.START]
-    results, rows = {}, []
-    for key, (label, rule, _) in STRATEGIES.items():
-        res = bt.run(rule(f), f["price"])
-        results[key] = res
-        for period, part in [("Build 2007-2016", res[res.index < bt.SPLIT]),
-                             ("Test 2017-now", res[res.index >= bt.SPLIT])]:
-            rows.append({"strategy": key, "label": label, "period": period, **bt.metrics(part)})
-    return results, pd.DataFrame(rows)
+    return bt.run_rules(f, STRATEGIES)
 
 
 # Page: "Popular gold rules, tested" ---------------------------------------------

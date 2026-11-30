@@ -21,6 +21,7 @@ from event_study import DB_PATH
 COT_URL = "https://publicreporting.cftc.gov/resource/72hh-3qpy.json"
 WTI_CODE = "067651"  # CFTC's code for NYMEX WTI crude oil futures
 GOLD_CODE = "088691"  # ... and for COMEX gold futures
+GAS_CODE = "023651"   # ... and for NYMEX Henry Hub natural gas futures
 DOLLAR_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id=DTWEXBGS"
 
 
@@ -32,7 +33,7 @@ def _save(table: pd.DataFrame, name: str) -> None:
 
 def download_cot(code: str = WTI_CODE, name: str = "cot") -> None:
     """Managed-money positioning in one futures market, saved as table `name`
-    ("cot" = WTI crude, "cot_gold" = gold)."""
+    ("cot" = WTI crude, "cot_gold" = gold, "cot_gas" = natural gas)."""
     print(f"Downloading CFTC positioning (Commitments of Traders) into {name}...")
     params = {
         "$select": "report_date_as_yyyy_mm_dd, m_money_positions_long_all, "

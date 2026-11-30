@@ -51,6 +51,20 @@ def metrics(result: pd.DataFrame) -> dict:
     }
 
 
+def run_rules(f: pd.DataFrame, rules: dict):
+    """Backtest each rule in {key: (label, rule, ...)} on f["price"] from START,
+    over both periods. Returns (results by rule, metrics table)."""
+    f = f[f.index >= START]
+    results, rows = {}, []
+    for key, (label, rule, *_) in rules.items():
+        res = run(rule(f), f["price"])
+        results[key] = res
+        for period, part in [("Build 2007-2016", res[res.index < SPLIT]),
+                             ("Test 2017-now", res[res.index >= SPLIT])]:
+            rows.append({"strategy": key, "label": label, "period": period, **metrics(part)})
+    return results, pd.DataFrame(rows)
+
+
 def run_all(features: pd.DataFrame | None = None):
     """Backtest every strategy. Returns (results by strategy, metrics table)."""
     f = strat.build_features() if features is None else features

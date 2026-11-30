@@ -1,10 +1,15 @@
 """The homepage: every market the website covers, as a card with its live
-price, a 3-month mini chart and a button into that market's own site."""
+price, a 3-month mini chart and a button into that market's own site. Below
+them, the markets side by side (cross_market.py): the week across markets,
+stories that moved several markets, and which markets are moving together."""
 
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
 
+import alerts
+import cross_market as cm
+import event_study as es
 import live_prices
 import sites
 import ui
@@ -20,6 +25,23 @@ def _quote(market: str):
 @st.cache_data(ttl=60 * 60, show_spinner=False)
 def _closes(market: str) -> pd.Series:
     return live_prices.daily_closes(market, span="3mo")
+
+
+# (distinct names: every page runs under the same name, so Streamlit's cache
+# can't tell two functions with identical code on different pages apart)
+@st.cache_resource(ttl=6 * 60 * 60, show_spinner="Loading every market's history...")
+def home_cross_data() -> dict:
+    try:
+        brent = es.load_prices("BRENT")
+        stale = brent.empty or (pd.Timestamp.now() - brent.index[-1]).days > 4
+    except Exception:
+        stale = True
+    return cm.build(download=stale)
+
+
+@st.cache_data(ttl=30 * 60, show_spinner=False)
+def home_cross_prices(hour: str) -> dict:
+    return cm.extended(home_cross_data())
 
 
 now = pd.Timestamp.now(tz="America/New_York")
@@ -79,6 +101,32 @@ with cols[-1].container(border=True, key="market_soon"):
                 "<div class='market-blurb'>Wheat and copper are next on the list: each with its own "
                 "news topics, scheduled reports and history of how prices reacted.</div>"
                 "<span class='market-chip'>Coming soon</span>", unsafe_allow_html=True)
+
+st.write("")
+st.write("")
+head, button = st.columns([3, 1], vertical_alignment="bottom")
+head.subheader("Across markets", anchor=False)
+button.link_button("Weekly recap alerts", alerts.WEEKLY_SUBSCRIBE_URL, width="stretch",
+                   help="A free push notification (ntfy app or browser) every Saturday: how oil, gas, gold and "
+                        "the dollar moved that week, the biggest stories and how each market reacted.")
+tab_week, tab_shared, tab_together = st.tabs(["The week across markets", "Stories that moved several markets",
+                                              "Moving together?"])
+try:
+    cross = home_cross_data()
+    cross_prices = home_cross_prices(pd.Timestamp.now(tz="UTC").strftime("%Y-%m-%d %H"))
+except Exception as error:
+    cross = None
+    st.error(f"This section hit a problem: {error}")
+if cross is not None:
+    for tab, section in [(tab_week, lambda: cm.week_section(cross, cross_prices,
+                                                            {m: _closes(m) for m in cm.MARKETS})),
+                         (tab_shared, lambda: cm.shared_section(cross, cross_prices)),
+                         (tab_together, lambda: cm.together_section(cross_prices))]:
+        with tab:
+            try:
+                section()
+            except Exception as error:
+                st.error(f"This section hit a problem: {error}")
 
 st.write("")
 st.markdown(

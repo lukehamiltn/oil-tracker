@@ -13,6 +13,10 @@ Sources:
     switches contracts, so there are no fake jumps. Each GLD share held
     0.1 ounce of gold at launch (Nov 2004), less a 0.40% yearly fee taken in
     gold, so dividing by that gives the gold price per ounce (within ~1%).
+  - Yahoo Finance for UNG, the biggest natural gas fund (it holds front-month
+    gas futures), from 2007: what owning gas has really returned an ordinary
+    investor, used by the gas site's Research tab. Henry Hub's spot price
+    can't be bought, and has one-day jumps of 300% that no fund ever had.
 
 Run it with:   python fetch_prices.py
 Safe to run again any time - it refreshes the data with the latest prices.
@@ -43,6 +47,7 @@ SERIES = {
 }
 GOLD_FUND = "GLD"
 GOLD_LAUNCH, GOLD_FEE = pd.Timestamp("2004-11-18"), 0.004   # 0.1 oz a share at launch
+YAHOO_FUNDS = {"UNG": "UNG"}     # natural gas fund (closes adjusted for its reverse splits)
 ALPACA_SERIES = {"XLE": "XLE"}   # Energy Select Sector fund (big U.S. oil & gas stocks)
 
 FRED_URL = "https://fred.stlouisfed.org/graph/fredgraph.csv?id={code}"
@@ -88,27 +93,42 @@ def download_alpaca(name: str, symbol: str) -> pd.DataFrame:
     return pd.DataFrame({"series": name, "date": days, "price": bars["close"]})
 
 
+def yahoo_closes(symbol: str) -> pd.Series:
+    """A fund's whole history of daily closes from Yahoo Finance (adjusted for splits)."""
+    response = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}",
+                            params={"period1": 0, "period2": 4_000_000_000, "interval": "1d"},
+                            headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
+    response.raise_for_status()
+    result = response.json()["chart"]["result"][0]
+    days = (pd.to_datetime(result["timestamp"], unit="s", utc=True)
+            .tz_convert("America/New_York").tz_localize(None).normalize())
+    closes = pd.Series(result["indicators"]["quote"][0]["close"], index=days, dtype=float).dropna()
+    return closes[~closes.index.duplicated(keep="last")]
+
+
+def download_yahoo(name: str, symbol: str) -> pd.DataFrame:
+    print(f"Downloading {name} ({symbol}, Yahoo Finance)...")
+    closes = yahoo_closes(symbol)
+    if len(closes) < 4000:
+        raise ValueError(f"only {len(closes)} days returned")
+    return pd.DataFrame({"series": name, "date": closes.index.strftime("%Y-%m-%d"),
+                         "price": closes.round(4).values})
+
+
 def download_gold(name: str, symbol: str = GOLD_FUND) -> pd.DataFrame:
     """Gold in $ per ounce, every trading day since Nov 2004, from GLD's closes
     (Yahoo Finance). If Yahoo doesn't answer, GLD from Alpaca instead (only
     from 2016, but better than nothing on a fresh server)."""
     print(f"Downloading {name} ({symbol}, Yahoo Finance)...")
     try:
-        response = requests.get(f"https://query1.finance.yahoo.com/v8/finance/chart/{symbol}",
-                                params={"period1": 0, "period2": 4_000_000_000, "interval": "1d"},
-                                headers={"User-Agent": "Mozilla/5.0"}, timeout=60)
-        response.raise_for_status()
-        result = response.json()["chart"]["result"][0]
-        days = (pd.to_datetime(result["timestamp"], unit="s", utc=True)
-                .tz_convert("America/New_York").tz_localize(None).normalize())
-        closes = pd.Series(result["indicators"]["quote"][0]["close"], index=days, dtype=float).dropna()
+        closes = yahoo_closes(symbol)
         if len(closes) < 4000:
             raise ValueError(f"only {len(closes)} days returned")
     except Exception as error:
         print(f"  Yahoo unavailable ({error!r}); using Alpaca's GLD prices from 2016")
         fund = download_alpaca(name, symbol)
         closes = pd.Series(fund["price"].values, index=pd.to_datetime(fund["date"]), dtype=float)
-    closes = closes[~closes.index.duplicated(keep="last")]
+        closes = closes[~closes.index.duplicated(keep="last")]
     years = (closes.index - GOLD_LAUNCH).days / 365.25
     ounces = 0.1 * (1 - GOLD_FEE) ** years          # gold behind one share that day
     return pd.DataFrame({"series": name, "date": closes.index.strftime("%Y-%m-%d"),
@@ -137,6 +157,7 @@ def main() -> None:
     jobs = [(download_series, name, code) for name, code in SERIES.items()]
     jobs += [(download_alpaca, name, symbol) for name, symbol in ALPACA_SERIES.items()]
     jobs.append((download_gold, "GOLD", GOLD_FUND))
+    jobs += [(download_yahoo, name, symbol) for name, symbol in YAHOO_FUNDS.items()]
 
     def run(job):
         func, name, code = job

@@ -17,6 +17,8 @@ The natural gas site (the /gas page).
            ago) against history, and the past days most like today
   Storylines  big gas stories that come back in waves (Europe's crisis,
            Russian pipelines, LNG exports, winter storms, AI power demand)
+  Research popular gas rules ("buy before winter", "buy when storage is
+           low"...) tested against simply holding gas (gas_lab.py)
 
 The machinery is shared with the oil site: news.py (topics and spikes),
 event_study.py (price reactions), markets.py (is a pattern real?), ui.py.
@@ -34,10 +36,12 @@ import daily_move as dm
 import event_study as es
 import fetch_prices
 import commodity_news as cn
+import gas_lab
 import gas_review
 import gas_storage as gs
 import glossary
 import live_prices
+import market_data as md
 import market_news as mn
 import markets as mk
 import mediacloud_news
@@ -62,7 +66,8 @@ def get_data() -> dict:
     # Prices: download if the saved copy is missing or more than a few days old
     try:
         prices = es.load_prices(MARKET)
-        stale = prices.empty or (pd.Timestamp.now() - prices.index[-1]).days > 4
+        stale = (prices.empty or (pd.Timestamp.now() - prices.index[-1]).days > 4
+                 or es.load_prices(gas_lab.FUND).empty)
     except Exception:
         stale = True
     if stale:
@@ -78,7 +83,18 @@ def get_data() -> dict:
     storage = gs.build_events(gs.load_storage())
     timelines = mediacloud_news.load(mediacloud_news.GAS_PATH)
     spikes = news.all_spikes(timelines) if not timelines.empty else pd.DataFrame()
+    # "Popular gas rules, tested" (Research tab): hedge-fund positioning, then every rule backtested
+    try:
+        md.download_cot(md.GAS_CODE, "cot_gas")
+    except Exception as error:
+        print(f"Positioning download failed, using saved data: {error}")
+    try:
+        lab = gas_lab.run_all(gas_lab.build_features(es.load_prices(gas_lab.FUND), gs.load_storage(), timelines))
+    except Exception as error:
+        print(f"Gas rules test unavailable: {error!r}")
+        lab = None
     return {
+        "lab": lab,
         "prices": prices,
         "storage": storage,
         "storage_react": es.compute_results(prices, storage),
@@ -184,8 +200,8 @@ st.caption(f"Live price: Henry Hub front-month futures, about 10 minutes delayed
            f"price (latest {ui.day(prices.index[-1], year=False)}).")
 st.write("")
 
-tab_news, tab_review, tab_storage, tab_history, tab_cond, tab_stories = st.tabs(
-    ["News", "Week in review", "Storage", "Prices & seasons", "Market conditions", "Storylines"])
+tab_news, tab_review, tab_storage, tab_history, tab_cond, tab_stories, tab_research = st.tabs(
+    ["News", "Week in review", "Storage", "Prices & seasons", "Market conditions", "Storylines", "Research"])
 
 
 # News ---------------------------------------------------------------------------------
@@ -485,6 +501,15 @@ with tab_cond:
 with tab_stories:
     try:
         storylines_page.render_for("gas", prices, news_archive())
+    except Exception as error:
+        st.error(f"This section hit a problem: {error}")
+
+with tab_research:
+    try:
+        if data["lab"]:
+            gas_lab.render(*data["lab"], prices)
+        else:
+            st.info("This test couldn't load its data just now. Please try again later.")
     except Exception as error:
         st.error(f"This section hit a problem: {error}")
 

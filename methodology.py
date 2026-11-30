@@ -268,9 +268,16 @@ from the Open-Meteo forecast, compared with each date's 2015–2024 average.
 the 5-year average, and the price against a year ago) with every past day, and finds the
 days most like today.
 
-**Strategy lab and forecast model:** not offered for gas. Back-tested trades would have to
-buy and sell at the daily spot price, which nobody can actually trade, and its cold-day
-spikes would make any rule look far better or worse than it could really have done.
+**Popular gas rules, tested** (Research tab) turns six common beliefs about gas (buy in an
+uptrend, before winter, when storage is low, after a bullish storage report, when hedge funds
+are bearish, when Europe's supply is in the news) into rules that decide each day whether to
+own gas or sit in cash, and compares them with simply holding gas. "Owning gas" means owning
+**UNG**, the biggest natural gas fund: the daily spot price can't be bought, and its cold-day
+spikes would make any rule look far better or worse than it could really have done. UNG's
+closes already include its fees and the cost of rolling its futures each month, which is why
+holding it lost far more than the spot price fell. The rules only use information public at
+the time, were written down before any results were seen, and cost 0.10% per trade. The
+weather forecast isn't tested: there's no free record of what past forecasts said.
 """)
 
 
@@ -281,6 +288,8 @@ def gas_sources() -> None:
 | Henry Hub (daily spot) | U.S. EIA via FRED | 1997 |
 | Live Henry Hub futures and futures curve | Yahoo Finance (about 10 min delayed) | today |
 | Weekly gas storage (Lower 48) | U.S. EIA | 2010 |
+| UNG natural gas fund (Research tab) | Yahoo Finance | 2007 |
+| Hedge-fund positioning (managed money, NYMEX gas) | CFTC Commitments of Traders | 2006 |
 | Weather forecast and normals | Open-Meteo (CC BY 4.0) | 2015 |
 | Worldwide news coverage | Media Cloud | 2015 |
 | Market news headlines | Benzinga via Alpaca, and publishers' news feeds | 2015 |

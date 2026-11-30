@@ -107,8 +107,9 @@ def describe(change: float, normal: float) -> str:
     return f"Storage: {word(change)} (normal for this week: {word(normal)})"
 
 
-def build_events(storage: pd.Series) -> pd.DataFrame:
-    """One row per weekly report, with its surprise and category."""
+def build_events(storage: pd.Series, start: str = START) -> pd.DataFrame:
+    """One row per weekly report, with its surprise and category (from `start`;
+    "normal" needs 3 earlier years, so the earliest usable is 2013)."""
     change = storage.diff()
     week_of_year = change.index.isocalendar().week.values
     # Normal = average change for the same week in the previous 5 years
@@ -122,7 +123,7 @@ def build_events(storage: pd.Series) -> pd.DataFrame:
     events["surprise_bcf"] = (events["change_bcf"] - events["normal_bcf"]).round(1)
     events["category"] = events["surprise_bcf"].apply(classify)
     events["description"] = [describe(c, n) for c, n in zip(events["change_bcf"], events["normal_bcf"])]
-    return events[events["week_ending"] >= START].reset_index(drop=True)
+    return events[events["week_ending"] >= start].reset_index(drop=True)
 
 
 def five_year_view(storage: pd.Series) -> dict:

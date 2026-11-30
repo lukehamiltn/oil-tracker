@@ -14,6 +14,9 @@ Natural gas has its own channel (GAS_CHANNEL): `--gas` checks the gas news
 topics instead and sends there. Gas topics are remembered as "gas:<topic>".
 Gold works the same way: `--gold`, GOLD_CHANNEL, "gold:<topic>".
 
+`--all --weekly` sends the Saturday summary of every market side by side
+(cross_market.py) to its own channel, WEEKLY_CHANNEL (no spike alerts there).
+
 Run it yourself:
     python alerts.py --dry-run          # print what would be sent, send nothing
     python alerts.py --test             # send one test message to the channel
@@ -42,10 +45,13 @@ GAS_SUBSCRIBE_URL = NTFY_URL + GAS_CHANNEL
 GOLD_CHANNEL = "goldtracker-q7rq-alerts"
 GOLD_SITE_URL = SITE_URL + "gold"
 GOLD_SUBSCRIBE_URL = NTFY_URL + GOLD_CHANNEL
+WEEKLY_CHANNEL = "markettracker-q7rq-weekly"     # Saturdays only: every market's week
+WEEKLY_SUBSCRIBE_URL = NTFY_URL + WEEKLY_CHANNEL
 # For each market with its own channel: (channel, page, button label)
 CHANNELS = {"oil": (CHANNEL, SITE_URL, "Open Oil Tracker"),
             "gas": (GAS_CHANNEL, GAS_SITE_URL, "Open Natural Gas Tracker"),
-            "gold": (GOLD_CHANNEL, GOLD_SITE_URL, "Open Gold Tracker")}
+            "gold": (GOLD_CHANNEL, GOLD_SITE_URL, "Open Gold Tracker"),
+            "all": (WEEKLY_CHANNEL, SITE_URL, "Open Market Tracker")}
 STATE_PATH = Path(__file__).parent / "news_data" / "alerts_sent.json"
 
 
@@ -255,8 +261,21 @@ if __name__ == "__main__":
                         help="send the Saturday 'week in review' summary")
     parser.add_argument("--gas", action="store_true", help="natural gas instead of oil")
     parser.add_argument("--gold", action="store_true", help="gold instead of oil")
+    parser.add_argument("--all", action="store_true", help="every market (with --weekly or --test)")
     args = parser.parse_args()
-    if args.gold and args.weekly:
+    if args.all and args.weekly:
+        import cross_market
+        title, message = cross_market.weekly_message(cross_market.build(download=True))
+        print(title)
+        print(message)
+        if not args.dry_run:
+            send(title, message, ["calendar"], market="all")
+    elif args.all and args.test:
+        send("Market Tracker weekly recaps are working",
+             "Every Saturday you'll get a message here with how oil, gas, gold and the dollar moved "
+             "that week and the stories behind it.", ["white_check_mark"], market="all")
+        print(f"Test message sent to {WEEKLY_SUBSCRIBE_URL}")
+    elif args.gold and args.weekly:
         import gold_review
         title, message = gold_review.weekly_message(gold_review.build_data())
         print(title)
