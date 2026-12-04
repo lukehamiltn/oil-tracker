@@ -1,9 +1,9 @@
 topic,distinct,capped,updated
-shipping,119,False,2026-12-04T02:59:32+00:00
-infrastructure,10,False,2026-12-04T03:00:36+00:00
-sanctions,10,False,2026-12-04T03:01:40+00:00
-opec,6,False,2026-12-04T03:02:12+00:00
-middle_east,140,True,2026-12-04T03:04:19+00:00
-hurricane,1,False,2026-12-04T03:04:50+00:00
-demand,4,False,2026-12-04T03:05:22+00:00
-spr,3,False,2026-12-04T03:05:54+00:00
+shipping,121,False,2026-12-04T04:55:59+00:00
+infrastructure,11,False,2026-12-04T04:57:03+00:00
+sanctions,10,False,2026-12-04T04:58:07+00:00
+opec,6,False,2026-12-04T04:58:38+00:00
+middle_east,140,True,2026-12-04T05:00:44+00:00
+hurricane,1,False,2026-12-04T05:01:16+00:00
+demand,4,False,2026-12-04T05:01:48+00:00
+spr,3,False,2026-12-04T05:02:20+00:00
