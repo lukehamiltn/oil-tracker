@@ -1751,6 +1751,7 @@ wheat,news,wheat_demand,2026-09-04,0.427,75,noise,-3.94,False,True
 wheat,news,wheat_blacksea,2026-09-22,0.274,75,noise,-5.23,False,True
 wheat,news,wheat_demand,2026-10-06,0.369,76,noise,-2.89,False,True
 wheat,news,wheat_weather,2026-11-02,0.729,60,noise,-2.03,False,True
+wheat,news,wheat_demand,2026-11-09,0.327,77,noise,0.34,True,False
 wheat,wasde,other,2015-01-12,0.48,121,noise,-5.5,False,True
 wheat,wasde,other,2015-02-10,0.43,122,noise,0.94,True,False
 wheat,wasde,other,2015-03-10,0.435,123,noise,4.0,True,False
