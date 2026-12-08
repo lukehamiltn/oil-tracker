@@ -1893,3 +1893,4 @@ wheat,wasde,harvest,2026-07-10,0.485,78,noise,10.39,True,False
 wheat,wasde,harvest,2026-08-12,0.61,79,noise,5.43,True,False
 wheat,wasde,other,2026-09-11,0.647,212,noise,0.52,True,False
 wheat,wasde,other,2026-10-09,0.647,213,noise,-1.94,False,True
+wheat,wasde,other,2026-11-10,0.635,214,noise,-0.17,False,True
