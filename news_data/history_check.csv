@@ -1684,8 +1684,8 @@ wheat,news,wheat_usda,2022-03-22,0.551,18,noise,-5.56,False,True
 wheat,news,wheat_blacksea,2022-05-13,-0.27,54,noise,2.21,False,False
 wheat,news,wheat_weather,2022-05-13,0.836,39,noise,2.21,True,False
 wheat,news,wheat_blacksea,2022-07-22,-0.225,55,noise,1.33,False,False
-wheat,news,wheat_blacksea,2022-10-28,-0.197,56,noise,0.24,False,False
 wheat,news,wheat_weather,2022-10-28,0.87,40,noise,0.24,True,False
+wheat,news,wheat_blacksea,2022-10-28,-0.197,56,noise,0.24,False,False
 wheat,news,wheat_demand,2022-10-31,0.368,53,noise,2.23,True,False
 wheat,news,wheat_usda,2022-12-01,0.229,19,noise,-5.77,False,True
 wheat,news,wheat_demand,2023-04-18,0.403,54,noise,-7.61,False,True
@@ -1699,8 +1699,8 @@ wheat,news,wheat_blacksea,2023-09-01,0.087,58,noise,-1.0,False,True
 wheat,news,wheat_bans,2023-09-07,1.528,5,noise,-2.07,False,True
 wheat,news,wheat_weather,2023-12-25,0.933,43,noise,-1.54,False,True
 wheat,news,wheat_bans,2023-12-26,0.928,6,noise,-1.54,False,True
-wheat,news,wheat_weather,2024-01-25,0.877,44,noise,-2.54,False,True
 wheat,news,wheat_demand,2024-01-25,0.571,57,noise,-2.54,False,True
+wheat,news,wheat_weather,2024-01-25,0.877,44,noise,-2.54,False,True
 wheat,news,wheat_demand,2024-03-15,0.517,58,noise,5.25,True,False
 wheat,news,wheat_weather,2024-03-18,0.801,45,noise,4.97,True,False
 wheat,news,wheat_weather,2024-05-31,0.892,46,noise,-6.09,False,True
@@ -1730,8 +1730,8 @@ wheat,news,wheat_weather,2025-08-22,0.634,53,noise,0.64,True,False
 wheat,news,wheat_blacksea,2025-10-14,0.028,66,noise,1.61,True,False
 wheat,news,wheat_demand,2025-10-31,0.52,68,noise,2.15,True,False
 wheat,news,wheat_blacksea,2025-11-21,0.052,67,noise,0.76,True,False
-wheat,news,wheat_weather,2025-12-05,0.634,54,noise,-1.2,False,True
 wheat,news,wheat_demand,2025-12-05,0.544,69,noise,-1.2,False,True
+wheat,news,wheat_weather,2025-12-05,0.634,54,noise,-1.2,False,True
 wheat,news,wheat_blacksea,2025-12-22,0.062,68,noise,0.64,True,False
 wheat,news,wheat_usda,2025-12-30,0.21,22,noise,-0.49,False,True
 wheat,news,wheat_demand,2026-01-09,0.519,70,noise,-1.45,False,True
@@ -1742,8 +1742,8 @@ wheat,news,wheat_blacksea,2026-03-09,0.053,70,noise,1.19,True,False
 wheat,news,wheat_weather,2026-03-25,0.657,56,noise,4.45,True,False
 wheat,news,wheat_demand,2026-04-10,0.515,72,noise,4.18,True,False
 wheat,news,wheat_blacksea,2026-04-24,0.069,71,noise,2.13,True,False
-wheat,news,wheat_usda,2026-05-19,0.18,23,noise,-4.36,False,True
 wheat,news,wheat_weather,2026-05-19,0.724,57,noise,-4.36,False,True
+wheat,news,wheat_usda,2026-05-19,0.18,23,noise,-4.36,False,True
 wheat,news,wheat_blacksea,2026-06-04,0.098,72,noise,0.04,True,False
 wheat,news,wheat_demand,2026-06-22,0.565,73,noise,-4.54,False,True
 wheat,news,wheat_weather,2026-07-07,0.636,58,noise,3.47,True,False
@@ -1862,7 +1862,7 @@ wheat,wasde,harvest,2023-07-12,0.704,69,noise,3.27,True,False
 wheat,wasde,harvest,2023-08-11,0.741,70,noise,-7.57,False,True
 wheat,wasde,other,2023-09-12,0.727,189,noise,6.34,True,False
 wheat,wasde,other,2023-10-12,0.756,190,noise,4.36,True,False
-wheat,wasde,other,2023-11-09,0.775,191,noise,-5.36,False,True
+wheat,wasde,other,2023-11-09,0.775,191,possible,-5.36,False,True
 wheat,wasde,other,2023-12-08,0.743,192,noise,-5.11,False,True
 wheat,wasde,other,2024-01-12,0.713,193,noise,-1.74,False,True
 wheat,wasde,other,2024-02-08,0.7,194,noise,-2.74,False,True
