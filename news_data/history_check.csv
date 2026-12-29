@@ -1862,7 +1862,7 @@ wheat,wasde,harvest,2023-07-12,0.704,69,noise,3.27,True,False
 wheat,wasde,harvest,2023-08-11,0.741,70,noise,-7.57,False,True
 wheat,wasde,other,2023-09-12,0.727,189,noise,6.34,True,False
 wheat,wasde,other,2023-10-12,0.756,190,noise,4.36,True,False
-wheat,wasde,other,2023-11-09,0.775,191,possible,-5.36,False,True
+wheat,wasde,other,2023-11-09,0.775,191,noise,-5.36,False,True
 wheat,wasde,other,2023-12-08,0.743,192,noise,-5.11,False,True
 wheat,wasde,other,2024-01-12,0.713,193,noise,-1.74,False,True
 wheat,wasde,other,2024-02-08,0.7,194,noise,-2.74,False,True
