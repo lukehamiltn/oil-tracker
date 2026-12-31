@@ -261,7 +261,7 @@ oil,news,sanctions,2025-01-09,-0.497,28,noise,7.9,False,True
 oil,news,infrastructure,2025-01-13,-0.186,45,noise,4.09,False,True
 oil,news,spr,2025-01-13,-0.113,29,noise,4.09,False,True
 oil,news,opec,2025-01-22,-0.246,52,noise,-3.18,True,False
-oil,news,demand,2025-01-31,-1.665,25,noise,-3.72,True,False
+oil,news,demand,2025-01-31,-1.665,25,possible,-3.72,True,False
 oil,news,opec,2025-03-03,-0.301,53,noise,-3.04,True,False
 oil,news,spr,2025-03-03,0.027,30,noise,-3.04,False,False
 oil,news,demand,2025-03-07,-1.744,26,possible,-0.37,True,False
@@ -1191,9 +1191,9 @@ gas,storage,big_build,2023-01-12,-1.14,86,noise,-14.66,True,True
 gas,storage,big_build,2023-01-20,-1.52,87,noise,-6.53,True,True
 gas,storage,big_build,2023-01-26,-1.53,88,noise,-14.24,True,True
 gas,storage,big_build,2023-02-02,-1.54,89,noise,-9.43,True,True
-gas,storage,big_build,2023-02-16,-1.585,90,possible,-11.43,True,True
+gas,storage,big_build,2023-02-16,-1.585,90,noise,-11.43,True,True
 gas,storage,big_build,2023-02-24,-1.63,91,noise,23.04,False,False
-gas,storage,big_build,2023-03-02,-1.585,92,possible,-3.47,True,True
+gas,storage,big_build,2023-03-02,-1.585,92,noise,-3.47,True,True
 gas,storage,big_build,2023-03-16,-1.63,93,possible,-17.14,True,True
 gas,storage,big_draw,2023-03-23,0.165,84,noise,-4.43,False,True
 gas,storage,draw,2023-04-06,-1.095,76,noise,-5.99,True,True
@@ -1225,10 +1225,10 @@ gas,storage,build,2023-12-21,0.19,94,noise,2.82,True,False
 gas,storage,big_build,2023-12-29,-1.63,99,possible,7.84,False,False
 gas,storage,big_build,2024-01-05,-1.585,100,possible,11.31,False,False
 gas,storage,draw,2024-01-19,-1.165,90,noise,-11.11,True,True
-gas,storage,big_build,2024-02-08,-1.54,101,noise,-22.16,True,True
+gas,storage,big_build,2024-02-08,-1.54,101,possible,-22.16,True,True
 gas,storage,big_build,2024-02-15,-1.585,102,possible,7.28,False,False
-gas,storage,big_build,2024-02-23,-1.54,103,noise,3.09,False,False
-gas,storage,big_build,2024-02-29,-1.53,104,noise,3.73,False,False
+gas,storage,big_build,2024-02-23,-1.54,103,possible,3.09,False,False
+gas,storage,big_build,2024-02-29,-1.53,104,possible,3.73,False,False
 gas,storage,big_build,2024-03-07,-1.52,105,possible,-25.15,True,True
 gas,storage,big_build,2024-03-14,-1.53,106,possible,26.4,False,False
 gas,storage,big_build,2024-03-21,-1.52,107,possible,-9.49,True,True
@@ -1314,6 +1314,7 @@ gas,storage,normal,2026-10-22,0.34,123,noise,-4.98,False,True
 gas,storage,normal,2026-10-29,0.33,124,noise,-8.04,False,True
 gas,storage,big_build,2026-11-05,-1.14,132,noise,14.07,False,False
 gas,storage,big_build,2026-11-19,-0.76,133,noise,1.54,False,False
+gas,storage,normal,2026-11-27,0.32,125,noise,-13.68,False,True
 gold,news,gold_haven,2016-01-01,-0.994,5,noise,4.17,False,True
 gold,news,gold_haven,2016-02-02,-0.133,6,noise,5.36,False,True
 gold,news,gold_haven,2016-03-21,0.651,7,noise,-2.66,False,False
